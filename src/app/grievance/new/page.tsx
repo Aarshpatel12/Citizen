@@ -18,7 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { ThumbsUp, FileText, Bot, Loader2, Upload, ArrowRight, ArrowLeft, Check, Camera, Trash2, Video, Circle, Mic } from "lucide-react";
+import { ThumbsUp, FileText, Bot, Loader2, Upload, ArrowRight, ArrowLeft, Check, Camera, Trash2, Video, Circle, Mic, MapPin } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -32,6 +32,7 @@ const formSchema = z.object({
   title: z.string().min(10, { message: "Please provide a title of at least 10 characters." }),
   description: z.string().min(50, { message: "Please provide a detailed description of at least 50 characters." }),
   category: z.string({ required_error: "Please select a department or category." }),
+  location: z.string().optional(),
   photo: z.string().optional(),
   video: z.string().optional(),
 });
@@ -65,6 +66,7 @@ export default function NewGrievancePage() {
   const [isRecording, setIsRecording] = useState(false);
   const [recordedVideo, setRecordedVideo] = useState<string | null>(null);
   const [isListening, setIsListening] = useState(false);
+  const [isGettingLocation, setIsGettingLocation] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -79,12 +81,13 @@ export default function NewGrievancePage() {
       title: "",
       description: "",
       category: undefined,
+      location: "",
       photo: undefined,
       video: undefined,
     },
   });
 
-  const { title, description, category, photo: photoValue, video: videoValue } = form.watch();
+  const { title, description, category, location, photo: photoValue, video: videoValue } = form.watch();
 
   // ---- START: Persist form data in localStorage ----
   useEffect(() => {
@@ -95,10 +98,10 @@ export default function NewGrievancePage() {
         try {
           const savedData = JSON.parse(savedDataJSON);
           // Set values for fields that were saved.
-          // This avoids clearing media fields that are not persisted.
           if (savedData.title) form.setValue('title', savedData.title);
           if (savedData.description) form.setValue('description', savedData.description);
           if (savedData.category) form.setValue('category', savedData.category, { shouldValidate: true });
+          if (savedData.location) form.setValue('location', savedData.location);
         } catch (error) {
           console.error("Failed to parse saved form data:", error);
           localStorage.removeItem('newGrievanceFormData');
@@ -110,15 +113,15 @@ export default function NewGrievancePage() {
   useEffect(() => {
     // On form value change, save text fields to localStorage
     if (typeof window !== 'undefined') {
-      const dataToSave = { title, description, category };
-      if (dataToSave.title || dataToSave.description || dataToSave.category) {
+      const dataToSave = { title, description, category, location };
+      if (dataToSave.title || dataToSave.description || dataToSave.category || dataToSave.location) {
         localStorage.setItem('newGrievanceFormData', JSON.stringify(dataToSave));
       } else {
         // If all persisted fields are empty, remove the item
         localStorage.removeItem('newGrievanceFormData');
       }
     }
-  }, [title, description, category]);
+  }, [title, description, category, location]);
   // ---- END: Persist form data in localStorage ----
 
   useEffect(() => {
@@ -355,6 +358,76 @@ export default function NewGrievancePage() {
     setRecordedVideo(null);
   }
 
+  const handleGetLocation = () => {
+    if (!navigator.geolocation) {
+      toast({
+        variant: "destructive",
+        title: "Geolocation Not Supported",
+        description: "Your browser does not support geolocation.",
+      });
+      return;
+    }
+
+    setIsGettingLocation(true);
+
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        const { latitude, longitude } = position.coords;
+        try {
+          const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+          if (!apiKey) {
+            throw new Error("Google Maps API key is missing.");
+          }
+          const response = await fetch(
+            `https://maps.googleapis.com/maps/api/geocode/json?latlng=${latitude},${longitude}&key=${apiKey}`
+          );
+          const data = await response.json();
+          if (data.status === "OK" && data.results[0]) {
+            const address = data.results[0].formatted_address;
+            form.setValue("location", address, { shouldValidate: true });
+            toast({
+              title: "Location Found",
+              description: "Your current address has been filled in.",
+            });
+          } else if (data.status === "ZERO_RESULTS") {
+             toast({
+              variant: "destructive",
+              title: "Could not find address",
+              description: "We couldn't determine a specific address for your location.",
+            });
+          } else {
+            throw new Error(data.error_message || `Geocoding failed with status: ${data.status}`);
+          }
+        } catch (error: any) {
+          console.error("Reverse geocoding error:", error);
+          toast({
+            variant: "destructive",
+            title: "Error Fetching Address",
+            description: error.message === "Google Maps API key is missing." 
+              ? "The Google Maps API key is not configured. Please contact support."
+              : "Could not fetch address. Please check your connection and try again.",
+          });
+        } finally {
+          setIsGettingLocation(false);
+        }
+      },
+      (error) => {
+        let description = "An unknown error occurred.";
+        if (error.code === error.PERMISSION_DENIED) {
+            description = "Please allow location access in your browser settings.";
+        } else if (error.code === error.POSITION_UNAVAILABLE) {
+            description = "Your location information is currently unavailable."
+        }
+        toast({
+          variant: "destructive",
+          title: "Location Access Denied",
+          description: description
+        });
+        setIsGettingLocation(false);
+      }
+    );
+  };
+
   async function handleFormSubmit(values: z.infer<typeof formSchema>) {
     if (!userProfile) {
       toast({ variant: "destructive", title: "Error", description: "Could not find user profile." });
@@ -365,7 +438,7 @@ export default function NewGrievancePage() {
       try {
         const similar = await suggestSimilarGrievance({
           newComplaintDescription: values.description,
-          newComplaintLocation: userProfile.district,
+          newComplaintLocation: values.location || userProfile.district,
           newComplaintCategory: values.category,
         });
         setSimilarComplaints(similar);
@@ -394,6 +467,7 @@ export default function NewGrievancePage() {
         title: values.title,
         description: values.description,
         category: values.category,
+        location: values.location || null,
         photo: values.photo || null,
         video: values.video || null,
         status: 'Pending',
@@ -529,6 +603,37 @@ export default function NewGrievancePage() {
                       </FormItem>
                     )}
                   />
+
+                  <FormField
+                    control={form.control}
+                    name="location"
+                    render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Location of Grievance</FormLabel>
+                            <FormControl>
+                                <div className="relative">
+                                    <Input placeholder="e.g., Near City Market, Sector 12" {...field} />
+                                    <Button
+                                        type="button"
+                                        size="icon"
+                                        variant="outline"
+                                        className="absolute top-1/2 right-2 -translate-y-1/2 h-8 w-8"
+                                        onClick={handleGetLocation}
+                                        disabled={isGettingLocation}
+                                    >
+                                        {isGettingLocation ? <Loader2 className="h-4 w-4 animate-spin" /> : <MapPin className="h-4 w-4" />}
+                                        <span className="sr-only">Get Current Location</span>
+                                    </Button>
+                                </div>
+                            </FormControl>
+                            <FormDescription>
+                                Provide a specific address or click the pin to use your current location.
+                            </FormDescription>
+                            <FormMessage />
+                        </FormItem>
+                    )}
+                  />
+
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <FormField
                       control={form.control}
