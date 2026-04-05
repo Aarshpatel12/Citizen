@@ -438,7 +438,7 @@ export default function NewGrievancePage() {
                                 )}
                               </div>
 
-                              <div className="flex flex-col sm:flex-row gap-2 mt-4">
+                              <div className="flex flex-wrap gap-2 mt-4">
                                 <Input
                                   type="file"
                                   ref={fileInputRef}
@@ -637,5 +637,7 @@ export default function NewGrievancePage() {
       </div>
   );
 }
+
+    
 
     
