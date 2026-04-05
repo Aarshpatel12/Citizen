@@ -15,22 +15,38 @@ export default function AdminDashboard() {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
+    console.log("[Admin Dashboard] Setting up onAuthStateChanged listener.");
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      console.log("[Admin Dashboard] onAuthStateChanged triggered.");
       if (user) {
-        const docRef = doc(db, "users", user.uid);
-        const docSnap = await getDoc(docRef);
-        if (docSnap.exists() && docSnap.data().role === "admin") {
-          setIsLoading(false);
-        } else {
-          // If not an admin, or no profile, redirect away
-          router.push(docSnap.exists() ? `/${docSnap.data().role}/dashboard` : "/login");
+        console.log("[Admin Dashboard] User detected. UID:", user.uid);
+        try {
+            console.log("[Admin Dashboard] Fetching user profile from Firestore.");
+            const docRef = doc(db, "users", user.uid);
+            const docSnap = await getDoc(docRef);
+            if (docSnap.exists() && docSnap.data().role === "admin") {
+                console.log("[Admin Dashboard] User is an admin. Loading dashboard.");
+                setIsLoading(false);
+            } else {
+                const role = docSnap.exists() ? docSnap.data().role : 'none';
+                const redirectUrl = docSnap.exists() ? `/${role}/dashboard` : "/login";
+                console.warn(`[Admin Dashboard] Role mismatch or no profile. Role: '${role}'. Redirecting to ${redirectUrl}`);
+                router.push(redirectUrl);
+            }
+        } catch(e) {
+            console.error("[Admin Dashboard] Error fetching user profile:", e);
+            router.push("/login");
         }
       } else {
+        console.log("[Admin Dashboard] No user detected. Redirecting to login.");
         router.push("/login");
       }
     });
 
-    return () => unsubscribe();
+    return () => {
+        console.log("[Admin Dashboard] Cleaning up onAuthStateChanged listener.");
+        unsubscribe();
+    }
   }, [router]);
 
   if (isLoading) {

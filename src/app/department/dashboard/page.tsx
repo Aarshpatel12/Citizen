@@ -15,22 +15,38 @@ export default function DepartmentDashboard() {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
+    console.log("[Department Dashboard] Setting up onAuthStateChanged listener.");
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      console.log("[Department Dashboard] onAuthStateChanged triggered.");
       if (user) {
-        const docRef = doc(db, "users", user.uid);
-        const docSnap = await getDoc(docRef);
-        if (docSnap.exists() && docSnap.data().role === "department") {
-          setIsLoading(false);
-        } else {
-          // If not a department user, or no profile, redirect away
-          router.push(docSnap.exists() ? `/${docSnap.data().role}/dashboard` : "/login");
+        console.log("[Department Dashboard] User detected. UID:", user.uid);
+        try {
+            console.log("[Department Dashboard] Fetching user profile from Firestore.");
+            const docRef = doc(db, "users", user.uid);
+            const docSnap = await getDoc(docRef);
+            if (docSnap.exists() && docSnap.data().role === "department") {
+              console.log("[Department Dashboard] User is a department user. Loading dashboard.");
+              setIsLoading(false);
+            } else {
+              const role = docSnap.exists() ? docSnap.data().role : 'none';
+              const redirectUrl = docSnap.exists() ? `/${role}/dashboard` : "/login";
+              console.warn(`[Department Dashboard] Role mismatch or no profile. Role: '${role}'. Redirecting to ${redirectUrl}`);
+              router.push(redirectUrl);
+            }
+        } catch(e) {
+            console.error("[Department Dashboard] Error fetching user profile:", e);
+            router.push("/login");
         }
       } else {
+        console.log("[Department Dashboard] No user detected. Redirecting to login.");
         router.push("/login");
       }
     });
 
-    return () => unsubscribe();
+    return () => {
+        console.log("[Department Dashboard] Cleaning up onAuthStateChanged listener.");
+        unsubscribe();
+    }
   }, [router]);
 
    if (isLoading) {
