@@ -46,6 +46,16 @@ export default function RegisterPage() {
     const password = formData.get("password") as string;
     const confirmPassword = formData.get("confirm-password") as string;
 
+    if (password.length < 6) {
+      toast({
+        variant: "destructive",
+        title: "Registration Failed",
+        description: "Password must be at least 6 characters long.",
+      });
+      setIsLoading(false);
+      return;
+    }
+
     if (password !== confirmPassword) {
       toast({
         variant: "destructive",
