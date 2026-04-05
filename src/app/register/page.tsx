@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -17,12 +18,30 @@ import { LogoOfIndia } from "@/components/icons/logo-of-india";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Eye, EyeOff } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 
 export default function RegisterPage() {
+  const router = useRouter();
+  const { toast } = useToast();
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   // A mock list of districts for the dropdown. In a real app, this would come from an API.
   const districts = ["Delhi", "Mumbai", "Bengaluru", "Chennai", "Kolkata", "Hyderabad", "Pune", "Ludhiana"];
+
+  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    // In a real app, you would handle form submission, like calling an API.
+    // For this example, we'll just show the success toast.
+    toast({
+      title: "Registration Successful!",
+      description: "Your account has been created. Redirecting to login...",
+    });
+
+    // Redirect to login page after a short delay
+    setTimeout(() => {
+      router.push('/login');
+    }, 2000);
+  };
 
   return (
     <main className="flex min-h-dvh w-full items-center justify-center bg-muted/40 py-12 px-4">
@@ -38,7 +57,7 @@ export default function RegisterPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form className="grid gap-6">
+          <form className="grid gap-6" onSubmit={handleSubmit}>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="fullName">Full Name</Label>
