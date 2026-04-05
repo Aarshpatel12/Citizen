@@ -611,23 +611,29 @@ export default function NewGrievancePage() {
                         <FormItem>
                             <FormLabel>Location of Grievance</FormLabel>
                             <FormControl>
-                                <div className="relative">
-                                    <Input placeholder="e.g., Near City Market, Sector 12" {...field} />
-                                    <Button
+                                <div className="space-y-3">
+                                   <Button
                                         type="button"
-                                        size="icon"
                                         variant="outline"
-                                        className="absolute top-1/2 right-2 -translate-y-1/2 h-8 w-8"
                                         onClick={handleGetLocation}
                                         disabled={isGettingLocation}
                                     >
-                                        {isGettingLocation ? <Loader2 className="h-4 w-4 animate-spin" /> : <MapPin className="h-4 w-4" />}
-                                        <span className="sr-only">Get Current Location</span>
+                                        {isGettingLocation ? <Loader2 className="mr-2" /> : <MapPin className="mr-2" />}
+                                        {field.value ? "Update Current Location" : "Add My Current Location"}
                                     </Button>
+                                    {field.value && (
+                                        <Alert>
+                                            <MapPin className="h-4 w-4"/>
+                                            <AlertTitle>Location Identified</AlertTitle>
+                                            <AlertDescription>
+                                                {field.value}
+                                            </AlertDescription>
+                                        </Alert>
+                                    )}
                                 </div>
                             </FormControl>
                             <FormDescription>
-                                Provide a specific address or click the pin to use your current location.
+                                Click the button to automatically find and add your current address.
                             </FormDescription>
                             <FormMessage />
                         </FormItem>
@@ -916,5 +922,7 @@ export default function NewGrievancePage() {
       </div>
   );
 }
+
+    
 
     
