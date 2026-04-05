@@ -77,6 +77,8 @@ export default function NewGrievancePage() {
   });
 
   const descriptionValue = form.watch("description");
+  const photoValue = form.watch("photo");
+  const videoValue = form.watch("video");
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
@@ -211,7 +213,6 @@ export default function NewGrievancePage() {
       canvas.getContext("2d")?.drawImage(video, 0, 0, video.videoWidth, video.videoHeight);
       const dataUrl = canvas.toDataURL("image/jpeg");
       form.setValue("photo", dataUrl, { shouldValidate: true });
-      form.setValue("video", undefined); // Clear video if photo is taken
       setIsCameraOpen(false);
     }
   };
@@ -238,7 +239,6 @@ export default function NewGrievancePage() {
             const reader = new FileReader();
             reader.onloadend = () => {
                 form.setValue("video", reader.result as string, { shouldValidate: true });
-                form.setValue("photo", undefined); // Clear photo if video is saved
             };
             reader.readAsDataURL(blob);
             URL.revokeObjectURL(recordedVideo); // Clean up blob URL
@@ -404,71 +404,79 @@ export default function NewGrievancePage() {
                           <FormLabel>Attach Media (Optional)</FormLabel>
                           <FormControl>
                             <div>
-                              {form.getValues("photo") ? (
-                                <div className="relative w-40 h-40">
-                                  <img src={form.getValues("photo")!} alt="Complaint attachment" className="rounded-md object-cover w-full h-full border" />
-                                  <Button
-                                    type="button"
-                                    variant="destructive"
-                                    size="icon"
-                                    className="absolute -top-2 -right-2 h-7 w-7 rounded-full"
-                                    onClick={() => {
-                                      form.setValue("photo", undefined);
-                                      if (fileInputRef.current) fileInputRef.current.value = "";
-                                    }}
-                                  >
-                                    <Trash2 className="h-4 w-4" />
-                                  </Button>
-                                </div>
-                              ) : form.getValues("video") ? (
-                                <div className="relative w-full max-w-sm">
-                                  <video src={form.getValues("video")} controls className="rounded-md w-full border" />
-                                  <Button
+                              <div className="flex flex-wrap gap-4 items-start">
+                                {photoValue && (
+                                  <div className="relative w-40 h-40">
+                                    <img src={photoValue} alt="Complaint attachment" className="rounded-md object-cover w-full h-full border" />
+                                    <Button
                                       type="button"
                                       variant="destructive"
                                       size="icon"
                                       className="absolute -top-2 -right-2 h-7 w-7 rounded-full"
-                                      onClick={() => form.setValue("video", undefined)}
+                                      onClick={() => {
+                                        form.setValue("photo", undefined);
+                                        if (fileInputRef.current) fileInputRef.current.value = "";
+                                      }}
                                     >
                                       <Trash2 className="h-4 w-4" />
                                     </Button>
-                                </div>
-                              ) : (
-                                <div className="flex flex-col sm:flex-row gap-2">
-                                  <Input
-                                    type="file"
-                                    ref={fileInputRef}
-                                    className="hidden"
-                                    accept="image/*"
-                                    onChange={(e) => {
-                                      const file = e.target.files?.[0];
-                                      if (file) {
-                                        const reader = new FileReader();
-                                        reader.onload = (loadEvent) => {
-                                          const result = loadEvent.target?.result;
-                                          if (typeof result === 'string') {
-                                            form.setValue("photo", result, { shouldValidate: true });
-                                            form.setValue("video", undefined);
-                                          }
-                                        };
-                                        reader.readAsDataURL(file);
-                                      }
-                                    }}
-                                  />
-                                  <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()}>
-                                    <Upload className="mr-2" /> Upload Photo
-                                  </Button>
-                                  <Button type="button" variant="outline" onClick={() => setIsCameraOpen(true)}>
-                                    <Camera className="mr-2" /> Take Photo
-                                  </Button>
+                                  </div>
+                                )}
+                                {videoValue && (
+                                  <div className="relative w-full max-w-xs">
+                                    <video src={videoValue} controls className="rounded-md w-full border" />
+                                    <Button
+                                        type="button"
+                                        variant="destructive"
+                                        size="icon"
+                                        className="absolute -top-2 -right-2 h-7 w-7 rounded-full"
+                                        onClick={() => form.setValue("video", undefined)}
+                                      >
+                                        <Trash2 className="h-4 w-4" />
+                                      </Button>
+                                  </div>
+                                )}
+                              </div>
+
+                              <div className="flex flex-col sm:flex-row gap-2 mt-4">
+                                <Input
+                                  type="file"
+                                  ref={fileInputRef}
+                                  className="hidden"
+                                  accept="image/*"
+                                  onChange={(e) => {
+                                    const file = e.target.files?.[0];
+                                    if (file) {
+                                      const reader = new FileReader();
+                                      reader.onload = (loadEvent) => {
+                                        const result = loadEvent.target?.result;
+                                        if (typeof result === 'string') {
+                                          form.setValue("photo", result, { shouldValidate: true });
+                                        }
+                                      };
+                                      reader.readAsDataURL(file);
+                                    }
+                                  }}
+                                />
+                                {!photoValue && (
+                                  <>
+                                    <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()}>
+                                      <Upload className="mr-2" /> Upload Photo
+                                    </Button>
+                                    <Button type="button" variant="outline" onClick={() => setIsCameraOpen(true)}>
+                                      <Camera className="mr-2" /> Take Photo
+                                    </Button>
+                                  </>
+                                )}
+                                {!videoValue && (
                                   <Button type="button" variant="outline" onClick={() => setIsRecorderOpen(true)}>
                                     <Video className="mr-2" /> Record Video
                                   </Button>
-                                </div>
-                              )}
+                                )}
+                              </div>
                             </div>
                           </FormControl>
-                          <FormDescription>A picture or a short video can be very helpful.</FormDescription>
+                          <FormDescription>A picture and/or a short video can be very helpful.</FormDescription>
                           <FormMessage />
                         </FormItem>
                       )}
