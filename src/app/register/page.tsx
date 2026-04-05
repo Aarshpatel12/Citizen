@@ -104,10 +104,16 @@ export default function RegisterPage() {
       }, 2000);
 
     } catch (error: any) {
+      let description = "An unknown error occurred. Please try again.";
+      if (error.code === 'auth/email-already-in-use') {
+        description = "This email address is already registered. Please try logging in instead.";
+      } else {
+        description = error.message;
+      }
       toast({
         variant: "destructive",
         title: "Registration Failed",
-        description: error.message,
+        description: description,
       });
     } finally {
       setIsLoading(false);
