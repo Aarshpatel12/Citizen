@@ -94,16 +94,17 @@ export default function LoginPage() {
       }
     } catch (error: any) {
       console.error("Login error:", error);
-      let description = "Invalid credentials or user not found.";
-      if (error.code === 'auth/email-already-in-use') {
-          description = "This email is already registered. Please login.";
-      } else if (error.message) {
-          description = error.message;
+      let description = "An unexpected error occurred. Please try again.";
+
+      if (error.code === 'auth/invalid-credential') {
+        description = "Incorrect email or password. Please double-check your credentials and try again.";
+      } else if (error.code === 'auth/network-request-failed') {
+        description = "There was a network issue. Please check your internet connection and try again.";
       }
       
       toast({
         variant: "destructive",
-        title: "Login Error",
+        title: "Login Failed",
         description: description,
       });
       setIsLoading(false);
