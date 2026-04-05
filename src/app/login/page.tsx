@@ -103,8 +103,6 @@ function LoginForm() {
       return;
     }
 
-    console.log("Using Firebase Config on Login:", firebaseConfig);
-
     try {
       await signInWithEmailAndPassword(auth, email, password);
       toast({

@@ -77,8 +77,6 @@ export default function RegisterPage() {
       return;
     }
 
-    console.log("Using Firebase Config on Register:", firebaseConfig);
-
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       const user = userCredential.user;
