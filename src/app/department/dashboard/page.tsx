@@ -1,9 +1,55 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { onAuthStateChanged } from "firebase/auth";
+import { doc, getDoc } from "firebase/firestore";
+import { auth, db } from "@/lib/firebase/client";
+
 import { Header } from "@/components/shared/header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export default function DepartmentDashboard() {
+  const router = useRouter();
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        const docRef = doc(db, "users", user.uid);
+        const docSnap = await getDoc(docRef);
+        if (docSnap.exists() && docSnap.data().role === "department") {
+          setIsLoading(false);
+        } else {
+          // If not a department user, or no profile, redirect away
+          router.push(docSnap.exists() ? `/${docSnap.data().role}/dashboard` : "/login");
+        }
+      } else {
+        router.push("/login");
+      }
+    });
+
+    return () => unsubscribe();
+  }, [router]);
+
+   if (isLoading) {
+    return (
+      <div className="flex min-h-screen w-full flex-col bg-muted/40">
+        <Header />
+        <main className="flex-1 p-10">
+          <div className="mx-auto max-w-6xl space-y-4">
+            <Skeleton className="h-10 w-80" />
+            <Skeleton className="h-6 w-96" />
+            <div className="mt-6">
+              <Skeleton className="h-96 w-full" />
+            </div>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="flex min-h-screen w-full flex-col bg-muted/40">
       <Header />
