@@ -9,4 +9,5 @@ export const firebaseConfig = {
   storageBucket: 'studio-1727196763-7ac5a.appspot.com',
   messagingSenderId: '663996725339',
   appId: '1:663996725339:web:1eccacb0f91e286b27e77e',
+  measurementId: '',
 };
