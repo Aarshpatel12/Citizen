@@ -1,3 +1,4 @@
+
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -10,5 +11,19 @@ service cloud.firestore {
       // Once created, a user can only read, update, or delete their own document.
       allow read, update, delete: if request.auth != null && request.auth.uid == userId;
     }
+    
+    match /complaints/{complaintId} {
+      // Any authenticated user can create a complaint, as long as they are the owner.
+      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+      
+      // Only the user who created the complaint can read it.
+      // (Admins/Departments will need separate rules later)
+      allow read: if request.auth != null && resource.data.userId == request.auth.uid;
+      
+      // For now, users cannot update or delete complaints once filed.
+      allow update, delete: if false;
+    }
   }
 }
+
+    

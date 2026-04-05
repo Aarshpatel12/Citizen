@@ -7,7 +7,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { onAuthStateChanged } from "firebase/auth";
-import { doc, getDoc } from "firebase/firestore";
+import { doc, getDoc, collection, addDoc, serverTimestamp } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase/client";
 
 // UI Components
@@ -38,6 +38,7 @@ const formSchema = z.object({
 
 type UserProfile = {
   district: string;
+  fullName: string;
 };
 
 const grievanceCategories = [
@@ -54,6 +55,8 @@ export default function NewGrievancePage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isCategorizing, startCategorizing] = useTransition();
   const [isCheckingSimilar, startCheckingSimilar] = useTransition();
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [newComplaintId, setNewComplaintId] = useState<string | null>(null);
 
   const [similarComplaints, setSimilarComplaints] = useState<SuggestSimilarGrievanceOutput>([]);
   
@@ -129,6 +132,7 @@ export default function NewGrievancePage() {
         });
       } else {
         setIsLoading(false);
+        router.replace('/login');
       }
     });
     return () => unsubscribe();
@@ -369,22 +373,62 @@ export default function NewGrievancePage() {
       } catch (error) {
         console.error("Failed to check for similar grievances:", error);
         toast({ variant: "destructive", title: "AI Error", description: "Could not check for similar complaints. Proceeding to submit." });
-        handleFinalSubmit(values);
+        await handleFinalSubmit(values);
       }
     });
   }
 
-  const handleFinalSubmit = (values: z.infer<typeof formSchema>) => {
-    toast({
-      title: "Complaint Submitted!",
-      description: "Your grievance has been successfully lodged.",
-      variant: "default",
-    });
-    if (typeof window !== "undefined") {
-      localStorage.removeItem("newGrievanceFormData");
+  const handleFinalSubmit = async (values: z.infer<typeof formSchema>) => {
+    const user = auth.currentUser;
+    if (!user || !userProfile) {
+      toast({ variant: "destructive", title: "Authentication Error", description: "You must be logged in to submit." });
+      return;
     }
-    setStep(3);
+    
+    setIsSubmitting(true);
+    try {
+      const complaintData = {
+        userId: user.uid,
+        userName: userProfile.fullName,
+        userDistrict: userProfile.district,
+        title: values.title,
+        description: values.description,
+        category: values.category,
+        photo: values.photo || null,
+        video: values.video || null,
+        status: 'Pending',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+
+      const docRef = await addDoc(collection(db, 'complaints'), complaintData);
+
+      setNewComplaintId(docRef.id);
+
+      toast({
+        title: "Complaint Submitted!",
+        description: `Your grievance (ID: ${docRef.id}) has been lodged.`,
+        variant: "default",
+      });
+
+      if (typeof window !== "undefined") {
+        localStorage.removeItem("newGrievanceFormData");
+      }
+      form.reset();
+      setStep(3);
+
+    } catch (error) {
+      console.error("Error submitting complaint:", error);
+      toast({
+        variant: "destructive",
+        title: "Submission Failed",
+        description: "An error occurred while saving your complaint. Please check your connection and try again.",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
+
 
   if (isLoading) {
     return (
@@ -602,7 +646,7 @@ export default function NewGrievancePage() {
                   </div>
                 </CardContent>
                 <CardFooter className="border-t px-6 py-4">
-                  <Button type="submit" disabled={isCheckingSimilar}>
+                  <Button type="submit" disabled={isCheckingSimilar || isSubmitting}>
                     {isCheckingSimilar ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ArrowRight className="mr-2 h-4 w-4" />}
                     Check for Similar Complaints
                   </Button>
@@ -719,12 +763,12 @@ export default function NewGrievancePage() {
               )}
             </CardContent>
             <CardFooter className="flex justify-between border-t px-6 py-4">
-              <Button variant="outline" onClick={() => setStep(1)}>
+              <Button variant="outline" onClick={() => setStep(1)} disabled={isSubmitting}>
                 <ArrowLeft className="mr-2 h-4 w-4" />
                 Back to Edit
               </Button>
-              <Button onClick={() => handleFinalSubmit(form.getValues())}>
-                <FileText className="mr-2 h-4 w-4" />
+              <Button onClick={() => handleFinalSubmit(form.getValues())} disabled={isSubmitting}>
+                {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileText className="mr-2 h-4 w-4" />}
                 Continue and Lodge New Complaint
               </Button>
             </CardFooter>
@@ -738,8 +782,13 @@ export default function NewGrievancePage() {
                       <Check className="h-8 w-8 text-green-600" />
                   </div>
                   <h2 className="text-2xl font-bold tracking-tight">Complaint Lodged Successfully!</h2>
-                  <p className="mt-2 text-muted-foreground">
-                      Your grievance has been submitted. You will receive updates in the 'My Complaints' section.
+                   {newComplaintId && (
+                    <p className="mt-2 text-muted-foreground">
+                        Your Complaint ID is: <span className="font-bold text-primary">{newComplaintId}</span>
+                    </p>
+                   )}
+                  <p className="mt-1 text-muted-foreground">
+                      You will receive updates in the 'My Complaints' section.
                   </p>
                   <div className="mt-6 flex justify-center gap-4">
                       <Button onClick={() => router.push('/citizen/dashboard')}>
@@ -751,6 +800,7 @@ export default function NewGrievancePage() {
                             localStorage.removeItem('newGrievanceFormData');
                           }
                           setStep(1);
+                          setNewComplaintId(null);
                         }}>
                           Lodge Another Complaint
                       </Button>
@@ -761,3 +811,5 @@ export default function NewGrievancePage() {
       </div>
   );
 }
+
+    
