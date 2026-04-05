@@ -34,31 +34,24 @@ export default function LoginPage() {
   const router = useRouter();
   const { toast } = useToast();
 
-  // 1. PERSISTENCE CHECK: Ensure user stays logged in after refresh
   useEffect(() => {
-    console.log("[Login Page] Setting up onAuthStateChanged listener.");
     const checkUser = onAuthStateChanged(auth, async (user) => {
-      console.log("[Login Page] onAuthStateChanged triggered.");
       if (user) {
-        console.log("[Login Page] User is already logged in, checking role and redirecting. UID:", user.uid);
         try {
           const userDoc = await getDoc(doc(db, "users", user.uid));
           if (userDoc.exists()) {
             const userData = userDoc.data();
             const redirectUrl = `/${userData.role}/dashboard`;
-            console.log(`[Login Page] Existing user found. Redirecting to ${redirectUrl}`);
             router.replace(redirectUrl);
             return;
           }
         } catch (e) {
-          console.error("[Login Page] Auth check failed", e);
+          console.error("Auth check failed", e);
         }
       }
-      console.log("[Login Page] User is not logged in or profile check failed. Showing login form.");
       setIsVerifying(false);
     });
     return () => {
-      console.log("[Login Page] Cleaning up onAuthStateChanged listener.");
       checkUser();
     };
   }, [router]);
@@ -71,28 +64,16 @@ export default function LoginPage() {
     const email = formData.get("email") as string;
     const password = formData.get("password") as string;
     
-    console.log("[Login Page] Attempting to sign in with email:", email);
-
     try {
-      // 2. FORCE BROWSER PERSISTENCE (Crucial for Next.js)
       await setPersistence(auth, browserLocalPersistence);
-      console.log("[Login Page] Firebase persistence set to 'local'.");
-
-      // 3. SIGN IN
-      console.log("[Login Page] Calling signInWithEmailAndPassword...");
       const userCredential = await signInWithEmailAndPassword(auth, email, password);
-      console.log("[Login Page] Sign-in successful. User UID:", userCredential.user.uid);
       
-      // 4. GET ROLE & VERIFY
-      console.log("[Login Page] Fetching user profile from Firestore...");
       const userDoc = await getDoc(doc(db, "users", userCredential.user.uid));
       
       if (userDoc.exists()) {
         const userData = userDoc.data();
-        console.log("[Login Page] User profile found:", userData);
         
         if (userData.role !== role) {
-          console.error(`[Login Page] Role mismatch. Expected: ${role}, Found: ${userData.role}`);
           toast({
             variant: "destructive",
             title: "Wrong Portal",
@@ -106,21 +87,24 @@ export default function LoginPage() {
         toast({ title: "Login Successful", description: "Taking you to your dashboard..." });
         
         const redirectUrl = `/${userData.role}/dashboard`;
-        console.log(`[Login Page] Redirecting to: ${redirectUrl}`);
-
-        // Using router.push instead of timeout, as onAuthStateChanged should handle it
         router.push(redirectUrl);
 
       } else {
-        console.error("[Login Page] Firestore document not found for user:", userCredential.user.uid);
         throw new Error("No database profile found for this user.");
       }
     } catch (error: any) {
-      console.error("[Login Page] Login error:", error);
+      console.error("Login error:", error);
+      let description = "Invalid credentials or user not found.";
+      if (error.code === 'auth/email-already-in-use') {
+          description = "This email is already registered. Please login.";
+      } else if (error.message) {
+          description = error.message;
+      }
+      
       toast({
         variant: "destructive",
         title: "Login Error",
-        description: error.message || "Invalid credentials.",
+        description: description,
       });
       setIsLoading(false);
     }

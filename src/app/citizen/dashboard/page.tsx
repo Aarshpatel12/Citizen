@@ -11,9 +11,9 @@ import { useToast } from "@/hooks/use-toast";
 import { Header } from "@/components/shared/header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
-import { PlusCircle } from "lucide-react";
+import { Loader2, PlusCircle } from "lucide-react";
 import Link from "next/link";
+import { Skeleton } from "@/components/ui/skeleton";
 
 interface UserProfile {
   fullName: string;
@@ -30,60 +30,56 @@ export default function CitizenDashboard() {
   const [status, setStatus] = useState<"loading" | "authenticated" | "unauthenticated">("loading");
 
   useEffect(() => {
-    console.log("[Citizen Dashboard] Setting up onAuthStateChanged listener.");
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser: User | null) => {
-      console.log("[Citizen Dashboard] onAuthStateChanged triggered.");
       if (firebaseUser) {
-        console.log("[Citizen Dashboard] User detected. UID:", firebaseUser.uid);
         try {
-          console.log("[Citizen Dashboard] Fetching user profile from Firestore.");
           const docRef = doc(db, "users", firebaseUser.uid);
           const docSnap = await getDoc(docRef);
 
           if (docSnap.exists()) {
             const data = docSnap.data() as UserProfile;
-             console.log("[Citizen Dashboard] User profile found:", data);
             
             if (data.role !== "citizen") {
               const redirectUrl = `/${data.role}/dashboard`;
-              console.warn(`[Citizen Dashboard] Role mismatch. Expected 'citizen', found '${data.role}'. Redirecting to ${redirectUrl}`);
               router.replace(redirectUrl);
               return;
             }
 
-            console.log("[Citizen Dashboard] User is a citizen. Setting profile and status.");
             setUserProfile(data);
             setStatus("authenticated");
           } else {
-            console.error("[Citizen Dashboard] Firestore document not found for user. Redirecting to login.");
             toast({ variant: "destructive", title: "Error", description: "Profile not found." });
             router.replace("/login");
           }
         } catch (error) {
-          console.error("[Citizen Dashboard] Firestore Error during profile fetch:", error);
+          console.error("Firestore Error during profile fetch:", error);
           setStatus("unauthenticated");
           router.replace("/login");
         }
       } else {
-        console.log("[Citizen Dashboard] No user detected. Redirecting to login.");
         setStatus("unauthenticated");
         router.replace("/login");
       }
     });
 
-    return () => {
-      console.log("[Citizen Dashboard] Cleaning up onAuthStateChanged listener.");
-      unsubscribe();
-    }
+    return () => unsubscribe();
   }, [router, toast]);
 
-  // Handle Loading State
   if (status === "loading") {
-    return <DashboardSkeleton />;
+     return (
+      <div className="flex min-h-screen w-full flex-col items-center justify-center bg-muted/40 gap-4">
+        <Loader2 className="h-10 w-10 animate-spin text-primary" />
+        <p className="text-sm text-muted-foreground">Loading Citizen Dashboard...</p>
+      </div>
+    );
+  }
+  
+  if (status === "unauthenticated" || !userProfile) {
+    // This state should be brief as the effect will redirect.
+    // You could show a message here, but redirecting is usually enough.
+    return null;
   }
 
-  // Final Guard (should technically be covered by status)
-  if (!userProfile) return null;
 
   return (
     <div className="flex min-h-screen w-full flex-col bg-muted/40">
