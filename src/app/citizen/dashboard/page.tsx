@@ -28,35 +28,45 @@ export default function CitizenDashboard() {
   
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [status, setStatus] = useState<"loading" | "authenticated" | "unauthenticated">("loading");
+  const [loadingMessage, setLoadingMessage] = useState("Verifying your login status...");
+
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser: User | null) => {
       if (firebaseUser) {
+        setLoadingMessage("Login verified. Fetching your profile...");
         try {
           const docRef = doc(db, "users", firebaseUser.uid);
           const docSnap = await getDoc(docRef);
 
           if (docSnap.exists()) {
+            setLoadingMessage("Profile found. Checking permissions...");
             const data = docSnap.data() as UserProfile;
             
             if (data.role !== "citizen") {
+              setLoadingMessage(`Incorrect role (${data.role}). Redirecting to appropriate dashboard...`);
               const redirectUrl = `/${data.role}/dashboard`;
               router.replace(redirectUrl);
               return;
             }
-
+            
+            setLoadingMessage("Success! Loading dashboard...");
             setUserProfile(data);
             setStatus("authenticated");
           } else {
-            toast({ variant: "destructive", title: "Error", description: "Profile not found." });
+            setLoadingMessage("Your profile could not be found in our database. Logging out.");
+            toast({ variant: "destructive", title: "Profile Not Found", description: "Please contact support if this issue persists." });
+            await auth.signOut();
             router.replace("/login");
           }
         } catch (error) {
           console.error("Firestore Error during profile fetch:", error);
-          setStatus("unauthenticated");
+          setLoadingMessage("An error occurred while fetching your profile. Redirecting to login...");
+          toast({ variant: "destructive", title: "Error", description: "Could not fetch your profile." });
           router.replace("/login");
         }
       } else {
+        setLoadingMessage("No active login session. Redirecting to login page...");
         setStatus("unauthenticated");
         router.replace("/login");
       }
@@ -67,17 +77,23 @@ export default function CitizenDashboard() {
 
   if (status === "loading") {
      return (
-      <div className="flex min-h-screen w-full flex-col items-center justify-center bg-muted/40 gap-4">
+      <div className="flex min-h-screen w-full flex-col items-center justify-center bg-muted/40 gap-4 text-center px-4">
         <Loader2 className="h-10 w-10 animate-spin text-primary" />
-        <p className="text-sm text-muted-foreground">Loading Citizen Dashboard...</p>
+        <h1 className="text-xl font-semibold">Securing Your Session</h1>
+        <p className="text-sm text-muted-foreground max-w-sm">{loadingMessage}</p>
       </div>
     );
   }
   
   if (status === "unauthenticated" || !userProfile) {
-    // This state should be brief as the effect will redirect.
-    // You could show a message here, but redirecting is usually enough.
-    return null;
+    // This state is temporary while redirecting.
+    return (
+      <div className="flex min-h-screen w-full flex-col items-center justify-center bg-muted/40 gap-4 text-center px-4">
+        <Loader2 className="h-10 w-10 animate-spin text-primary" />
+        <h1 className="text-xl font-semibold">Redirecting...</h1>
+        <p className="text-sm text-muted-foreground max-w-sm">{loadingMessage}</p>
+      </div>
+    );
   }
 
 

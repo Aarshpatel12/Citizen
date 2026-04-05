@@ -8,31 +8,37 @@ import { auth, db } from "@/lib/firebase/client";
 
 import { Header } from "@/components/shared/header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Loader2 } from "lucide-react";
 
 export default function AdminDashboard() {
   const router = useRouter();
   const [status, setStatus] = useState<"loading" | "authenticated" | "unauthenticated">("loading");
+  const [loadingMessage, setLoadingMessage] = useState("Verifying your login status...");
+
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (user) {
+        setLoadingMessage("Login verified. Fetching your profile...");
         try {
             const docRef = doc(db, "users", user.uid);
             const docSnap = await getDoc(docRef);
             if (docSnap.exists() && docSnap.data().role === "admin") {
+                setLoadingMessage("Permissions confirmed. Loading dashboard...");
                 setStatus("authenticated");
             } else {
                 const role = docSnap.exists() ? docSnap.data().role : 'none';
+                setLoadingMessage(`Incorrect role (${role}). Redirecting to appropriate dashboard...`);
                 const redirectUrl = docSnap.exists() ? `/${role}/dashboard` : "/login";
                 router.replace(redirectUrl);
             }
         } catch(e) {
             console.error("Error fetching user profile:", e);
+            setLoadingMessage("Error fetching profile. Redirecting to login...");
             router.replace("/login");
         }
       } else {
+        setLoadingMessage("No active login session. Redirecting to login page...");
         setStatus("unauthenticated");
         router.replace("/login");
       }
@@ -43,9 +49,10 @@ export default function AdminDashboard() {
 
   if (status === "loading") {
     return (
-      <div className="flex min-h-screen w-full flex-col items-center justify-center bg-muted/40 gap-4">
+      <div className="flex min-h-screen w-full flex-col items-center justify-center bg-muted/40 gap-4 text-center px-4">
         <Loader2 className="h-10 w-10 animate-spin text-primary" />
-        <p className="text-sm text-muted-foreground">Loading Admin Dashboard...</p>
+        <h1 className="text-xl font-semibold">Loading Admin Dashboard</h1>
+        <p className="text-sm text-muted-foreground max-w-sm">{loadingMessage}</p>
       </div>
     );
   }
