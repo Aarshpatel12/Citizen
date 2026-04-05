@@ -28,7 +28,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 
-export function Header() {
+export function Header({ children }: { children?: React.ReactNode }) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [userRole, setUserRole] = useState<string | null>(null);
@@ -75,55 +75,60 @@ export function Header() {
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
       <div className="container flex h-20 items-center justify-between px-4 md:px-6">
-        <Link href="/" className="flex items-center gap-3" onClick={() => setIsMobileMenuOpen(false)}>
-          <LogoOfIndia className="h-10 w-10 text-primary" />
-          <div className="flex flex-col">
-            <span className="font-headline text-xl font-bold leading-tight">CivicConnect Portal</span>
-            <span className="text-sm text-muted-foreground">Ministry of Public Grievances</span>
-          </div>
-        </Link>
+        <div className="flex items-center gap-4">
+          {children}
+          <Link href="/" className="flex items-center gap-3" onClick={() => setIsMobileMenuOpen(false)}>
+            <LogoOfIndia className="h-10 w-10 text-primary" />
+            <div className="flex flex-col">
+              <span className="font-headline text-xl font-bold leading-tight">CivicConnect Portal</span>
+              <span className="text-sm text-muted-foreground">Ministry of Public Grievances</span>
+            </div>
+          </Link>
+        </div>
 
         {/* Mobile Navigation */}
         <div className="md:hidden">
-          <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
-            <SheetTrigger asChild>
-              <Button variant="ghost" size="icon">
-                <Menu className="h-6 w-6" />
-                <span className="sr-only">Open menu</span>
-              </Button>
-            </SheetTrigger>
-            <SheetContent side="right" className="w-[300px] p-0">
-              <SheetHeader className="border-b p-4">
-                <SheetTitle asChild>
-                  <Link href="/" className="flex items-center gap-2" onClick={() => setIsMobileMenuOpen(false)}>
-                    <LogoOfIndia className="h-6 w-6 text-primary" />
-                    <span className="font-bold">CivicConnect Portal</span>
-                  </Link>
-                </SheetTitle>
-                <SheetDescription className="sr-only">Main menu</SheetDescription>
-              </SheetHeader>
-              <div className="flex flex-col gap-4 p-6">
-                {isLoading ? (
-                   <Skeleton className="h-10 w-full" />
-                ) : user ? (
-                  <>
-                    {userRole && (
-                      <Button asChild variant="outline" onClick={() => setIsMobileMenuOpen(false)} size="lg">
-                        <Link href={`/${userRole}/dashboard`}>Dashboard</Link>
+          {!children && (
+            <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
+              <SheetTrigger asChild>
+                <Button variant="ghost" size="icon">
+                  <Menu className="h-6 w-6" />
+                  <span className="sr-only">Open menu</span>
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="right" className="w-[300px] p-0">
+                <SheetHeader className="border-b p-4">
+                  <SheetTitle asChild>
+                    <Link href="/" className="flex items-center gap-2" onClick={() => setIsMobileMenuOpen(false)}>
+                      <LogoOfIndia className="h-6 w-6 text-primary" />
+                      <span className="font-bold">CivicConnect Portal</span>
+                    </Link>
+                  </SheetTitle>
+                  <SheetDescription className="sr-only">Main menu</SheetDescription>
+                </SheetHeader>
+                <div className="flex flex-col gap-4 p-6">
+                  {isLoading ? (
+                     <Skeleton className="h-10 w-full" />
+                  ) : user ? (
+                    <>
+                      {userRole && (
+                        <Button asChild variant="outline" onClick={() => setIsMobileMenuOpen(false)} size="lg">
+                          <Link href={`/${userRole}/dashboard`}>Dashboard</Link>
+                        </Button>
+                      )}
+                      <Button variant="destructive" onClick={() => { handleLogout(); setIsMobileMenuOpen(false); }} size="lg">
+                        Logout
                       </Button>
-                    )}
-                    <Button variant="destructive" onClick={() => { handleLogout(); setIsMobileMenuOpen(false); }} size="lg">
-                      Logout
+                    </>
+                  ) : (
+                    <Button asChild variant="default" onClick={() => setIsMobileMenuOpen(false)} size="lg">
+                      <Link href="/login">Login / Register</Link>
                     </Button>
-                  </>
-                ) : (
-                  <Button asChild variant="default" onClick={() => setIsMobileMenuOpen(false)} size="lg">
-                    <Link href="/login">Login / Register</Link>
-                  </Button>
-                )}
-              </div>
-            </SheetContent>
-          </Sheet>
+                  )}
+                </div>
+              </SheetContent>
+            </Sheet>
+          )}
         </div>
 
         {/* Desktop Navigation */}
