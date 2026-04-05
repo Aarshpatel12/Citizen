@@ -18,7 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { ThumbsUp, FileText, Bot, Loader2, Upload, ArrowRight, ArrowLeft, Check, Camera, Trash2 } from "lucide-react";
+import { ThumbsUp, FileText, Bot, Loader2, Upload, ArrowRight, ArrowLeft, Check, Camera, Trash2, Video, Circle } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -33,6 +33,7 @@ const formSchema = z.object({
   description: z.string().min(50, { message: "Please provide a detailed description of at least 50 characters." }),
   category: z.string({ required_error: "Please select a department or category." }),
   photo: z.string().optional(),
+  video: z.string().optional(),
 });
 
 type UserProfile = {
@@ -57,9 +58,15 @@ export default function NewGrievancePage() {
   const [similarComplaints, setSimilarComplaints] = useState<SuggestSimilarGrievanceOutput>([]);
   
   const [isCameraOpen, setIsCameraOpen] = useState(false);
+  const [isRecorderOpen, setIsRecorderOpen] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordedVideo, setRecordedVideo] = useState<string | null>(null);
+  
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const recordedChunksRef = useRef<Blob[]>([]);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -106,8 +113,8 @@ export default function NewGrievancePage() {
   }, [descriptionValue, form, toast]);
 
   useEffect(() => {
+    let stream: MediaStream;
     if (isCameraOpen) {
-      let stream: MediaStream;
       const getCameraStream = async () => {
         try {
           stream = await navigator.mediaDevices.getUserMedia({
@@ -141,6 +148,60 @@ export default function NewGrievancePage() {
     }
   }, [isCameraOpen, toast]);
 
+  useEffect(() => {
+    let stream: MediaStream;
+    if (isRecorderOpen) {
+      const getCameraAndMicStream = async () => {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: "environment" },
+            audio: true,
+          });
+          if (videoRef.current) {
+            videoRef.current.srcObject = stream;
+            videoRef.current.muted = true; // Mute preview to avoid feedback
+          }
+
+          mediaRecorderRef.current = new MediaRecorder(stream, { mimeType: 'video/webm' });
+          recordedChunksRef.current = [];
+
+          mediaRecorderRef.current.ondataavailable = (event) => {
+            if (event.data.size > 0) {
+              recordedChunksRef.current.push(event.data);
+            }
+          };
+
+          mediaRecorderRef.current.onstop = () => {
+            const blob = new Blob(recordedChunksRef.current, { type: "video/webm" });
+            const url = URL.createObjectURL(blob);
+            setRecordedVideo(url);
+            recordedChunksRef.current = [];
+          };
+
+        } catch (error) {
+          console.error("Error accessing camera/mic:", error);
+          toast({
+            variant: "destructive",
+            title: "Device Access Denied",
+            description: "Please enable camera and microphone permissions in your browser settings.",
+          });
+          setIsRecorderOpen(false);
+        }
+      };
+      getCameraAndMicStream();
+      
+      return () => {
+        if (stream) {
+            stream.getTracks().forEach((track) => track.stop());
+        }
+      };
+    } else {
+        if (recordedVideo) URL.revokeObjectURL(recordedVideo);
+        setRecordedVideo(null);
+        setIsRecording(false);
+    }
+  }, [isRecorderOpen, toast]);
+
   const handleCapture = () => {
     if (videoRef.current && canvasRef.current) {
       const video = videoRef.current;
@@ -150,9 +211,46 @@ export default function NewGrievancePage() {
       canvas.getContext("2d")?.drawImage(video, 0, 0, video.videoWidth, video.videoHeight);
       const dataUrl = canvas.toDataURL("image/jpeg");
       form.setValue("photo", dataUrl, { shouldValidate: true });
+      form.setValue("video", undefined); // Clear video if photo is taken
       setIsCameraOpen(false);
     }
   };
+
+  const handleStartRecording = () => {
+    if (mediaRecorderRef.current?.state === 'inactive') {
+      mediaRecorderRef.current.start();
+      setIsRecording(true);
+    }
+  };
+
+  const handleStopRecording = () => {
+    if (mediaRecorderRef.current?.state === 'recording') {
+      mediaRecorderRef.current.stop();
+      setIsRecording(false);
+    }
+  };
+
+  const handleSaveVideo = () => {
+    if (recordedVideo) {
+      fetch(recordedVideo)
+        .then(res => res.blob())
+        .then(blob => {
+            const reader = new FileReader();
+            reader.onloadend = () => {
+                form.setValue("video", reader.result as string, { shouldValidate: true });
+                form.setValue("photo", undefined); // Clear photo if video is saved
+            };
+            reader.readAsDataURL(blob);
+            URL.revokeObjectURL(recordedVideo); // Clean up blob URL
+        });
+      setIsRecorderOpen(false);
+    }
+  };
+  
+  const handleRetakeVideo = () => {
+    if(recordedVideo) URL.revokeObjectURL(recordedVideo);
+    setRecordedVideo(null);
+  }
 
   async function handleFormSubmit(values: z.infer<typeof formSchema>) {
     if (!userProfile) {
@@ -301,26 +399,39 @@ export default function NewGrievancePage() {
                     <FormField
                       control={form.control}
                       name="photo"
-                      render={({ field }) => (
+                      render={() => (
                         <FormItem>
-                          <FormLabel>Attach a Photo (Optional)</FormLabel>
+                          <FormLabel>Attach Media (Optional)</FormLabel>
                           <FormControl>
                             <div>
-                              {field.value ? (
+                              {form.getValues("photo") ? (
                                 <div className="relative w-40 h-40">
-                                  <img src={field.value} alt="Complaint attachment" className="rounded-md object-cover w-full h-full border" />
+                                  <img src={form.getValues("photo")!} alt="Complaint attachment" className="rounded-md object-cover w-full h-full border" />
                                   <Button
                                     type="button"
                                     variant="destructive"
                                     size="icon"
                                     className="absolute -top-2 -right-2 h-7 w-7 rounded-full"
                                     onClick={() => {
-                                      field.onChange(undefined);
+                                      form.setValue("photo", undefined);
                                       if (fileInputRef.current) fileInputRef.current.value = "";
                                     }}
                                   >
                                     <Trash2 className="h-4 w-4" />
                                   </Button>
+                                </div>
+                              ) : form.getValues("video") ? (
+                                <div className="relative w-full max-w-sm">
+                                  <video src={form.getValues("video")} controls className="rounded-md w-full border" />
+                                  <Button
+                                      type="button"
+                                      variant="destructive"
+                                      size="icon"
+                                      className="absolute -top-2 -right-2 h-7 w-7 rounded-full"
+                                      onClick={() => form.setValue("video", undefined)}
+                                    >
+                                      <Trash2 className="h-4 w-4" />
+                                    </Button>
                                 </div>
                               ) : (
                                 <div className="flex flex-col sm:flex-row gap-2">
@@ -336,7 +447,8 @@ export default function NewGrievancePage() {
                                         reader.onload = (loadEvent) => {
                                           const result = loadEvent.target?.result;
                                           if (typeof result === 'string') {
-                                            field.onChange(result);
+                                            form.setValue("photo", result, { shouldValidate: true });
+                                            form.setValue("video", undefined);
                                           }
                                         };
                                         reader.readAsDataURL(file);
@@ -344,16 +456,19 @@ export default function NewGrievancePage() {
                                     }}
                                   />
                                   <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()}>
-                                    <Upload className="mr-2" /> Upload File
+                                    <Upload className="mr-2" /> Upload Photo
                                   </Button>
                                   <Button type="button" variant="outline" onClick={() => setIsCameraOpen(true)}>
                                     <Camera className="mr-2" /> Take Photo
+                                  </Button>
+                                  <Button type="button" variant="outline" onClick={() => setIsRecorderOpen(true)}>
+                                    <Video className="mr-2" /> Record Video
                                   </Button>
                                 </div>
                               )}
                             </div>
                           </FormControl>
-                          <FormDescription>A picture can be worth a thousand words.</FormDescription>
+                          <FormDescription>A picture or a short video can be very helpful.</FormDescription>
                           <FormMessage />
                         </FormItem>
                       )}
@@ -367,6 +482,7 @@ export default function NewGrievancePage() {
                   </Button>
                 </CardFooter>
                  <canvas ref={canvasRef} className="hidden" />
+
                  <Dialog open={isCameraOpen} onOpenChange={setIsCameraOpen}>
                     <DialogContent className="sm:max-w-[625px]">
                         <DialogHeader>
@@ -382,6 +498,52 @@ export default function NewGrievancePage() {
                             <Button type="button" size="lg" onClick={handleCapture}>
                                 <Camera className="mr-2"/> Capture
                             </Button>
+                        </DialogFooter>
+                    </DialogContent>
+                </Dialog>
+
+                <Dialog open={isRecorderOpen} onOpenChange={setIsRecorderOpen}>
+                    <DialogContent className="sm:max-w-[625px]">
+                        <DialogHeader>
+                            <DialogTitle>Live Video Recorder</DialogTitle>
+                            <DialogDescription>
+                                Record a short video of the issue. Press Start to begin recording.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <div className="relative bg-black rounded-md">
+                            {recordedVideo ? (
+                                <video src={recordedVideo} controls autoPlay className="w-full h-auto rounded-md" />
+                            ) : (
+                                <>
+                                    <video ref={videoRef} className="w-full h-auto rounded-md" autoPlay playsInline muted />
+                                    {isRecording && (
+                                        <div className="absolute top-4 left-4 flex items-center gap-2 bg-black/50 text-white py-1 px-2 rounded-md">
+                                            <Circle className="h-3 w-3 fill-red-500 text-red-500 animate-pulse" />
+                                            <span>Recording...</span>
+                                        </div>
+                                    )}
+                                </>
+                            )}
+                        </div>
+                        <DialogFooter className="sm:justify-center gap-2 pt-4">
+                            {recordedVideo ? (
+                                <>
+                                    <Button type="button" size="lg" onClick={handleSaveVideo}>
+                                        <Check className="mr-2"/> Save Video
+                                    </Button>
+                                     <Button type="button" size="lg" variant="outline" onClick={handleRetakeVideo}>
+                                        <Video className="mr-2"/> Record Again
+                                    </Button>
+                                </>
+                            ) : isRecording ? (
+                                 <Button type="button" size="lg" variant="destructive" onClick={handleStopRecording}>
+                                    <div className="h-4 w-4 rounded-sm bg-white mr-2" /> Stop Recording
+                                </Button>
+                            ) : (
+                                <Button type="button" size="lg" onClick={handleStartRecording}>
+                                    <Circle className="mr-2 h-4 w-4 fill-red-500 text-red-500"/> Start Recording
+                                </Button>
+                            )}
                         </DialogFooter>
                     </DialogContent>
                 </Dialog>
@@ -467,3 +629,5 @@ export default function NewGrievancePage() {
       </div>
   );
 }
+
+    
