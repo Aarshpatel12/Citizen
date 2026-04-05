@@ -18,7 +18,7 @@ import { Textarea } from "@/components/ui/textarea";
 
 export default function RegisterPage() {
   // A mock list of districts for the dropdown. In a real app, this would come from an API.
-  const districts = ["Delhi", "Mumbai", "Bengaluru", "Chennai", "Kolkata", "Hyderabad", "Pune"];
+  const districts = ["Delhi", "Mumbai", "Bengaluru", "Chennai", "Kolkata", "Hyderabad", "Pune", "Ludhiana"];
 
   return (
     <main className="flex min-h-dvh w-full items-center justify-center bg-muted/40 py-12 px-4">
