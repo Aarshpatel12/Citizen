@@ -1,6 +1,7 @@
+
 "use client";
 
-import { useState, useEffect, useTransition } from "react";
+import { useState, useEffect, useTransition, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -17,9 +18,11 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { ThumbsUp, FileText, Bot, Loader2, Upload, ArrowRight, ArrowLeft, Check } from "lucide-react";
+import { ThumbsUp, FileText, Bot, Loader2, Upload, ArrowRight, ArrowLeft, Check, Camera, Trash2 } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
+
 
 // AI Flows
 import { autoCategorizeGrievance } from "@/ai/flows/auto-categorize-grievance";
@@ -29,7 +32,7 @@ const formSchema = z.object({
   title: z.string().min(10, { message: "Please provide a title of at least 10 characters." }),
   description: z.string().min(50, { message: "Please provide a detailed description of at least 50 characters." }),
   category: z.string({ required_error: "Please select a department or category." }),
-  photo: z.any().optional(),
+  photo: z.string().optional(),
 });
 
 type UserProfile = {
@@ -52,6 +55,11 @@ export default function NewGrievancePage() {
   const [isCheckingSimilar, startCheckingSimilar] = useTransition();
 
   const [similarComplaints, setSimilarComplaints] = useState<SuggestSimilarGrievanceOutput>([]);
+  
+  const [isCameraOpen, setIsCameraOpen] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -73,7 +81,6 @@ export default function NewGrievancePage() {
           setIsLoading(false);
         });
       } else {
-        // The parent layout handles redirection
         setIsLoading(false);
       }
     });
@@ -98,6 +105,55 @@ export default function NewGrievancePage() {
     }
   }, [descriptionValue, form, toast]);
 
+  useEffect(() => {
+    if (isCameraOpen) {
+      let stream: MediaStream;
+      const getCameraStream = async () => {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: "environment" },
+          });
+          if (videoRef.current) {
+            videoRef.current.srcObject = stream;
+          }
+        } catch (error) {
+          console.error("Error accessing rear camera, trying default:", error);
+          try {
+            stream = await navigator.mediaDevices.getUserMedia({ video: true });
+            if (videoRef.current) {
+              videoRef.current.srcObject = stream;
+            }
+          } catch (err) {
+            console.error("Error accessing camera:", err);
+            toast({
+              variant: "destructive",
+              title: "Camera Access Denied",
+              description: "Please enable camera permissions in your browser settings.",
+            });
+            setIsCameraOpen(false);
+          }
+        }
+      };
+      getCameraStream();
+      return () => {
+        stream?.getTracks().forEach((track) => track.stop());
+      };
+    }
+  }, [isCameraOpen, toast]);
+
+  const handleCapture = () => {
+    if (videoRef.current && canvasRef.current) {
+      const video = videoRef.current;
+      const canvas = canvasRef.current;
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      canvas.getContext("2d")?.drawImage(video, 0, 0, video.videoWidth, video.videoHeight);
+      const dataUrl = canvas.toDataURL("image/jpeg");
+      form.setValue("photo", dataUrl, { shouldValidate: true });
+      setIsCameraOpen(false);
+    }
+  };
+
   async function handleFormSubmit(values: z.infer<typeof formSchema>) {
     if (!userProfile) {
       toast({ variant: "destructive", title: "Error", description: "Could not find user profile." });
@@ -116,13 +172,12 @@ export default function NewGrievancePage() {
       } catch (error) {
         console.error("Failed to check for similar grievances:", error);
         toast({ variant: "destructive", title: "AI Error", description: "Could not check for similar complaints. Proceeding to submit." });
-        handleFinalSubmit(values); // Skip to confirmation on error
+        handleFinalSubmit(values);
       }
     });
   }
 
   const handleFinalSubmit = (values: z.infer<typeof formSchema>) => {
-    // In a real app, this is where you'd save the complaint to Firestore
     toast({
       title: "Complaint Submitted!",
       description: "Your grievance has been successfully lodged.",
@@ -244,21 +299,64 @@ export default function NewGrievancePage() {
                       )}
                     />
                     <FormField
-                        control={form.control}
-                        name="photo"
-                        render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Attach a Photo (Optional)</FormLabel>
-                                <FormControl>
-                                    <div className="relative">
-                                        <Input type="file" className="pl-12" onChange={(e) => field.onChange(e.target.files)} />
-                                        <Upload className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                                    </div>
-                                </FormControl>
-                                <FormDescription>A picture can be worth a thousand words.</FormDescription>
-                                <FormMessage />
-                            </FormItem>
-                        )}
+                      control={form.control}
+                      name="photo"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Attach a Photo (Optional)</FormLabel>
+                          <FormControl>
+                            <div>
+                              {field.value ? (
+                                <div className="relative w-40 h-40">
+                                  <img src={field.value} alt="Complaint attachment" className="rounded-md object-cover w-full h-full border" />
+                                  <Button
+                                    type="button"
+                                    variant="destructive"
+                                    size="icon"
+                                    className="absolute -top-2 -right-2 h-7 w-7 rounded-full"
+                                    onClick={() => {
+                                      field.onChange(undefined);
+                                      if (fileInputRef.current) fileInputRef.current.value = "";
+                                    }}
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </Button>
+                                </div>
+                              ) : (
+                                <div className="flex flex-col sm:flex-row gap-2">
+                                  <Input
+                                    type="file"
+                                    ref={fileInputRef}
+                                    className="hidden"
+                                    accept="image/*"
+                                    onChange={(e) => {
+                                      const file = e.target.files?.[0];
+                                      if (file) {
+                                        const reader = new FileReader();
+                                        reader.onload = (loadEvent) => {
+                                          const result = loadEvent.target?.result;
+                                          if (typeof result === 'string') {
+                                            field.onChange(result);
+                                          }
+                                        };
+                                        reader.readAsDataURL(file);
+                                      }
+                                    }}
+                                  />
+                                  <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()}>
+                                    <Upload className="mr-2" /> Upload File
+                                  </Button>
+                                  <Button type="button" variant="outline" onClick={() => setIsCameraOpen(true)}>
+                                    <Camera className="mr-2" /> Take Photo
+                                  </Button>
+                                </div>
+                              )}
+                            </div>
+                          </FormControl>
+                          <FormDescription>A picture can be worth a thousand words.</FormDescription>
+                          <FormMessage />
+                        </FormItem>
+                      )}
                     />
                   </div>
                 </CardContent>
@@ -268,6 +366,25 @@ export default function NewGrievancePage() {
                     Check for Similar Complaints
                   </Button>
                 </CardFooter>
+                 <canvas ref={canvasRef} className="hidden" />
+                 <Dialog open={isCameraOpen} onOpenChange={setIsCameraOpen}>
+                    <DialogContent className="sm:max-w-[625px]">
+                        <DialogHeader>
+                            <DialogTitle>Live Camera</DialogTitle>
+                            <DialogDescription>
+                                Position the issue in the frame and click capture.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <div className="relative bg-black rounded-md">
+                            <video ref={videoRef} className="w-full h-auto rounded-md" autoPlay playsInline muted />
+                        </div>
+                        <DialogFooter className="sm:justify-center">
+                            <Button type="button" size="lg" onClick={handleCapture}>
+                                <Camera className="mr-2"/> Capture
+                            </Button>
+                        </DialogFooter>
+                    </DialogContent>
+                </Dialog>
               </form>
             </Form>
           </Card>
