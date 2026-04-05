@@ -7,8 +7,9 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { onAuthStateChanged } from "firebase/auth";
-import { doc, getDoc, collection, addDoc, serverTimestamp } from "firebase/firestore";
-import { auth, db } from "@/lib/firebase/client";
+import { doc, getDoc, collection, setDoc, serverTimestamp } from "firebase/firestore";
+import { getStorage, ref as storageRef, uploadString, getDownloadURL } from "firebase/storage";
+import { auth, db, storage } from "@/lib/firebase/client";
 
 // UI Components
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -460,6 +461,23 @@ export default function NewGrievancePage() {
     
     setIsSubmitting(true);
     try {
+      const newComplaintRef = doc(collection(db, 'complaints'));
+      const complaintId = newComplaintRef.id;
+
+      let photoURL = null;
+      if (values.photo) {
+          const photoStorageRef = storageRef(storage, `complaints/${complaintId}/photo.jpg`);
+          await uploadString(photoStorageRef, values.photo, 'data_url');
+          photoURL = await getDownloadURL(photoStorageRef);
+      }
+
+      let videoURL = null;
+      if (values.video) {
+          const videoStorageRef = storageRef(storage, `complaints/${complaintId}/video.webm`);
+          await uploadString(videoStorageRef, values.video, 'data_url');
+          videoURL = await getDownloadURL(videoStorageRef);
+      }
+
       const complaintData = {
         userId: user.uid,
         userName: userProfile.fullName,
@@ -468,20 +486,20 @@ export default function NewGrievancePage() {
         description: values.description,
         category: values.category,
         location: values.location || null,
-        photo: values.photo || null,
-        video: values.video || null,
+        photoURL: photoURL,
+        videoURL: videoURL,
         status: 'Pending',
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       };
 
-      const docRef = await addDoc(collection(db, 'complaints'), complaintData);
+      await setDoc(newComplaintRef, complaintData);
 
-      setNewComplaintId(docRef.id);
+      setNewComplaintId(complaintId);
 
       toast({
         title: "Complaint Submitted!",
-        description: `Your grievance (ID: ${docRef.id}) has been lodged.`,
+        description: `Your grievance (ID: ${complaintId}) has been lodged.`,
         variant: "default",
       });
 
