@@ -22,6 +22,7 @@ import { useToast } from "@/hooks/use-toast";
 import { createUserWithEmailAndPassword, updateProfile } from "firebase/auth";
 import { doc, setDoc } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase/client";
+import { firebaseConfig } from "@/lib/firebase/config";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -75,6 +76,8 @@ export default function RegisterPage() {
       setIsLoading(false);
       return;
     }
+
+    console.log("Using Firebase Config on Register:", firebaseConfig);
 
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);

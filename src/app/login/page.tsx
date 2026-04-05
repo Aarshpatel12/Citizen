@@ -20,6 +20,7 @@ import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { signInWithEmailAndPassword } from "firebase/auth";
 import { auth } from "@/lib/firebase/client";
+import { firebaseConfig } from "@/lib/firebase/config";
 
 type Role = "citizen" | "department" | "admin";
 
@@ -101,6 +102,8 @@ function LoginForm() {
       setIsLoading(false);
       return;
     }
+
+    console.log("Using Firebase Config on Login:", firebaseConfig);
 
     try {
       await signInWithEmailAndPassword(auth, email, password);
