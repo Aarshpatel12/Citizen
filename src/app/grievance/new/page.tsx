@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect, useTransition } from "react";
@@ -27,8 +26,9 @@ import { autoCategorizeGrievance } from "@/ai/flows/auto-categorize-grievance";
 import { suggestSimilarGrievance, SuggestSimilarGrievanceOutput } from "@/ai/flows/suggest-similar-grievance";
 
 const formSchema = z.object({
+  title: z.string().min(10, { message: "Please provide a title of at least 10 characters." }),
   description: z.string().min(50, { message: "Please provide a detailed description of at least 50 characters." }),
-  category: z.string({ required_error: "Please select a category." }),
+  category: z.string({ required_error: "Please select a department or category." }),
   photo: z.any().optional(),
 });
 
@@ -56,6 +56,7 @@ export default function NewGrievancePage() {
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
+      title: "",
       description: "",
     },
   });
@@ -115,12 +116,12 @@ export default function NewGrievancePage() {
       } catch (error) {
         console.error("Failed to check for similar grievances:", error);
         toast({ variant: "destructive", title: "AI Error", description: "Could not check for similar complaints. Proceeding to submit." });
-        handleFinalSubmit(); // Skip to confirmation on error
+        handleFinalSubmit(values); // Skip to confirmation on error
       }
     });
   }
 
-  const handleFinalSubmit = () => {
+  const handleFinalSubmit = (values: z.infer<typeof formSchema>) => {
     // In a real app, this is where you'd save the complaint to Firestore
     toast({
       title: "Complaint Submitted!",
@@ -138,6 +139,10 @@ export default function NewGrievancePage() {
             <Skeleton className="h-4 w-1/2" />
           </CardHeader>
           <CardContent className="space-y-6 pt-6">
+             <div className="space-y-2">
+                <Skeleton className="h-4 w-1/4" />
+                <Skeleton className="h-10 w-full" />
+            </div>
             <div className="space-y-2">
                 <Skeleton className="h-4 w-1/4" />
                 <Skeleton className="h-24 w-full" />
@@ -175,6 +180,22 @@ export default function NewGrievancePage() {
                 <CardContent className="space-y-6">
                   <FormField
                     control={form.control}
+                    name="title"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Complaint Title</FormLabel>
+                        <FormControl>
+                          <Input placeholder="e.g., Large pothole on Main Street" {...field} />
+                        </FormControl>
+                        <FormDescription>
+                          A brief, clear title for your complaint.
+                        </FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
                     name="description"
                     render={({ field }) => (
                       <FormItem>
@@ -182,7 +203,7 @@ export default function NewGrievancePage() {
                         <FormControl>
                           <Textarea
                             placeholder="Describe the issue in detail, including location, time, and impact..."
-                            rows={8}
+                            rows={6}
                             {...field}
                           />
                         </FormControl>
@@ -200,13 +221,13 @@ export default function NewGrievancePage() {
                       render={({ field }) => (
                         <FormItem>
                           <FormLabel className="flex items-center gap-2">
-                            Category
+                            Department / Category
                             {isCategorizing && <Loader2 className="h-4 w-4 animate-spin" />}
                           </FormLabel>
                           <Select onValueChange={field.onChange} value={field.value}>
                             <FormControl>
                               <SelectTrigger>
-                                <SelectValue placeholder="Select a complaint category" />
+                                <SelectValue placeholder="Select a department or category" />
                               </SelectTrigger>
                             </FormControl>
                             <SelectContent>
@@ -297,7 +318,7 @@ export default function NewGrievancePage() {
                 <ArrowLeft className="mr-2 h-4 w-4" />
                 Back to Edit
               </Button>
-              <Button onClick={handleFinalSubmit}>
+              <Button onClick={() => handleFinalSubmit(form.getValues())}>
                 <FileText className="mr-2 h-4 w-4" />
                 Continue and Lodge New Complaint
               </Button>
