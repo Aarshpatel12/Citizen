@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { LogoOfIndia } from "@/components/icons/logo-of-india";
 import { onAuthStateChanged, signOut, User } from "firebase/auth";
-import { auth } from "@/lib/firebase/client";
+import { doc, getDoc } from "firebase/firestore";
+import { auth, db } from "@/lib/firebase/client";
 import { useRouter } from "next/navigation";
 import {
   DropdownMenu,
@@ -23,12 +24,31 @@ import { Skeleton } from "@/components/ui/skeleton";
 export function Header() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [user, setUser] = useState<User | null>(null);
+  const [userRole, setUserRole] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const router = useRouter();
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      setUser(currentUser);
+    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+      setIsLoading(true);
+      if (currentUser) {
+        setUser(currentUser);
+        try {
+          const docRef = doc(db, "users", currentUser.uid);
+          const docSnap = await getDoc(docRef);
+          if (docSnap.exists()) {
+            setUserRole(docSnap.data().role);
+          } else {
+            setUserRole(null);
+          }
+        } catch (error) {
+            console.error("Failed to fetch user role", error);
+            setUserRole(null);
+        }
+      } else {
+        setUser(null);
+        setUserRole(null);
+      }
       setIsLoading(false);
     });
 
@@ -76,9 +96,11 @@ export function Header() {
                      <Skeleton className="h-10 w-full" />
                   ) : user ? (
                     <>
-                      <Button asChild variant="outline" onClick={() => setIsMobileMenuOpen(false)} size="lg">
-                        <Link href="/citizen/dashboard">Dashboard</Link>
-                      </Button>
+                      {userRole && (
+                        <Button asChild variant="outline" onClick={() => setIsMobileMenuOpen(false)} size="lg">
+                          <Link href={`/${userRole}/dashboard`}>Dashboard</Link>
+                        </Button>
+                      )}
                       <Button variant="destructive" onClick={() => { handleLogout(); setIsMobileMenuOpen(false); }} size="lg">
                         Logout
                       </Button>
@@ -116,10 +138,12 @@ export function Header() {
                   </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem asChild>
-                  <Link href="/citizen/dashboard"><UserIcon className="mr-2 h-4 w-4" />Dashboard</Link>
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
+                {userRole && (
+                  <DropdownMenuItem asChild>
+                    <Link href={`/${userRole}/dashboard`}><UserIcon className="mr-2 h-4 w-4" />Dashboard</Link>
+                  </DropdownMenuItem>
+                )}
+                {userRole && <DropdownMenuSeparator />}
                 <DropdownMenuItem onClick={handleLogout}>
                   <LogOut className="mr-2 h-4 w-4" />
                   <span>Logout</span>

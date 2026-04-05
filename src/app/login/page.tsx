@@ -121,7 +121,12 @@ function LoginForm() {
 
         if (userRole === 'citizen') {
           router.push('/citizen/dashboard');
+        } else if (userRole === 'department') {
+          router.push('/department/dashboard');
+        } else if (userRole === 'admin') {
+          router.push('/admin/dashboard');
         } else {
+          // Default redirect if role is not recognized
           router.push('/');
         }
       } else {
