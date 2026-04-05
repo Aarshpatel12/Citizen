@@ -4,7 +4,14 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Menu, User as UserIcon, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import { LogoOfIndia } from "@/components/icons/logo-of-india";
 import { onAuthStateChanged, signOut, User } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
@@ -85,33 +92,36 @@ export function Header() {
                 <span className="sr-only">Open menu</span>
               </Button>
             </SheetTrigger>
-            <SheetContent side="right" className="w-[300px]">
-              <nav className="flex h-full flex-col p-6">
-                <Link href="/" className="mb-8 flex items-center gap-2" onClick={() => setIsMobileMenuOpen(false)}>
-                  <LogoOfIndia className="h-6 w-6 text-primary" />
-                  <span className="font-bold">CivicConnect Portal</span>
-                </Link>
-                <div className="flex flex-col gap-4">
-                  {isLoading ? (
-                     <Skeleton className="h-10 w-full" />
-                  ) : user ? (
-                    <>
-                      {userRole && (
-                        <Button asChild variant="outline" onClick={() => setIsMobileMenuOpen(false)} size="lg">
-                          <Link href={`/${userRole}/dashboard`}>Dashboard</Link>
-                        </Button>
-                      )}
-                      <Button variant="destructive" onClick={() => { handleLogout(); setIsMobileMenuOpen(false); }} size="lg">
-                        Logout
+            <SheetContent side="right" className="w-[300px] p-0">
+              <SheetHeader className="border-b p-4">
+                <SheetTitle asChild>
+                  <Link href="/" className="flex items-center gap-2" onClick={() => setIsMobileMenuOpen(false)}>
+                    <LogoOfIndia className="h-6 w-6 text-primary" />
+                    <span className="font-bold">CivicConnect Portal</span>
+                  </Link>
+                </SheetTitle>
+                <SheetDescription className="sr-only">Main menu</SheetDescription>
+              </SheetHeader>
+              <div className="flex flex-col gap-4 p-6">
+                {isLoading ? (
+                   <Skeleton className="h-10 w-full" />
+                ) : user ? (
+                  <>
+                    {userRole && (
+                      <Button asChild variant="outline" onClick={() => setIsMobileMenuOpen(false)} size="lg">
+                        <Link href={`/${userRole}/dashboard`}>Dashboard</Link>
                       </Button>
-                    </>
-                  ) : (
-                    <Button asChild variant="default" onClick={() => setIsMobileMenuOpen(false)} size="lg">
-                      <Link href="/login">Login / Register</Link>
+                    )}
+                    <Button variant="destructive" onClick={() => { handleLogout(); setIsMobileMenuOpen(false); }} size="lg">
+                      Logout
                     </Button>
-                  )}
-                </div>
-              </nav>
+                  </>
+                ) : (
+                  <Button asChild variant="default" onClick={() => setIsMobileMenuOpen(false)} size="lg">
+                    <Link href="/login">Login / Register</Link>
+                  </Button>
+                )}
+              </div>
             </SheetContent>
           </Sheet>
         </div>
