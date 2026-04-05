@@ -18,7 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { ThumbsUp, FileText, Bot, Loader2, Upload, ArrowRight, ArrowLeft, Check, Camera, Trash2, Video, Circle } from "lucide-react";
+import { ThumbsUp, FileText, Bot, Loader2, Upload, ArrowRight, ArrowLeft, Check, Camera, Trash2, Video, Circle, Mic } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -61,12 +61,14 @@ export default function NewGrievancePage() {
   const [isRecorderOpen, setIsRecorderOpen] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [recordedVideo, setRecordedVideo] = useState<string | null>(null);
-  
+  const [isListening, setIsListening] = useState(false);
+
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const recordedChunksRef = useRef<Blob[]>([]);
+  const speechRecognitionRef = useRef<any>(null);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -203,6 +205,67 @@ export default function NewGrievancePage() {
         setIsRecording(false);
     }
   }, [isRecorderOpen, toast]);
+
+  useEffect(() => {
+    // Cleanup function to stop recognition if the component unmounts
+    return () => {
+      speechRecognitionRef.current?.stop();
+    };
+  }, []);
+
+  const handleToggleListening = () => {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+      toast({
+        variant: "destructive",
+        title: "Browser Not Supported",
+        description: "Your browser does not support speech-to-text.",
+      });
+      return;
+    }
+    
+    if (speechRecognitionRef.current && isListening) {
+        speechRecognitionRef.current.stop();
+        return;
+    }
+
+    if (!speechRecognitionRef.current) {
+        const recognition = new SpeechRecognition();
+        recognition.lang = 'en-IN';
+        recognition.continuous = false;
+        recognition.interimResults = false;
+
+        recognition.onstart = () => setIsListening(true);
+        recognition.onend = () => {
+            setIsListening(false);
+            speechRecognitionRef.current = null;
+        };
+        recognition.onerror = (event) => {
+            let errorMessage = "An unknown error occurred.";
+            if (event.error === 'no-speech') {
+                errorMessage = "No speech was detected. Please try again."
+            } else if (event.error === 'not-allowed') {
+                errorMessage = "Microphone access was denied. Please enable it in your browser settings."
+            }
+            toast({
+                variant: "destructive",
+                title: "Speech Recognition Failed",
+                description: errorMessage,
+            });
+            setIsListening(false);
+            speechRecognitionRef.current = null;
+        };
+        recognition.onresult = (event) => {
+            const transcript = event.results[0][0].transcript;
+            const currentDescription = form.getValues('description') || '';
+            form.setValue('description', (currentDescription ? currentDescription + ' ' : '') + transcript, { shouldValidate: true });
+        };
+        speechRecognitionRef.current = recognition;
+    }
+
+    speechRecognitionRef.current.start();
+  };
 
   const handleCapture = () => {
     if (videoRef.current && canvasRef.current) {
@@ -354,11 +417,27 @@ export default function NewGrievancePage() {
                       <FormItem>
                         <FormLabel>Detailed Description</FormLabel>
                         <FormControl>
-                          <Textarea
-                            placeholder="Describe the issue in detail, including location, time, and impact..."
-                            rows={6}
-                            {...field}
-                          />
+                          <div className="relative">
+                            <Textarea
+                              placeholder="Describe the issue in detail, or click the mic to speak..."
+                              rows={6}
+                              {...field}
+                            />
+                             <Button
+                                type="button"
+                                size="icon"
+                                variant={isListening ? "destructive" : "outline"}
+                                className="absolute bottom-2 right-2 h-8 w-8"
+                                onClick={handleToggleListening}
+                              >
+                                {isListening ? (
+                                  <Loader2 className="h-4 w-4 animate-spin" />
+                                ) : (
+                                  <Mic className="h-4 w-4" />
+                                )}
+                                <span className="sr-only">{isListening ? 'Stop listening' : 'Start listening'}</span>
+                              </Button>
+                          </div>
                         </FormControl>
                         <FormDescription>
                           The more detail you provide, the faster we can resolve your issue.
@@ -637,7 +716,5 @@ export default function NewGrievancePage() {
       </div>
   );
 }
-
-    
 
     
