@@ -75,12 +75,48 @@ export default function NewGrievancePage() {
     defaultValues: {
       title: "",
       description: "",
+      category: undefined,
+      photo: undefined,
+      video: undefined,
     },
   });
 
-  const descriptionValue = form.watch("description");
-  const photoValue = form.watch("photo");
-  const videoValue = form.watch("video");
+  const { title, description, category, photo: photoValue, video: videoValue } = form.watch();
+
+  // ---- START: Persist form data in localStorage ----
+  useEffect(() => {
+    // On component mount, load saved data from localStorage
+    if (typeof window !== 'undefined') {
+      const savedDataJSON = localStorage.getItem('newGrievanceFormData');
+      if (savedDataJSON) {
+        try {
+          const savedData = JSON.parse(savedDataJSON);
+          // Set values for fields that were saved.
+          // This avoids clearing media fields that are not persisted.
+          if (savedData.title) form.setValue('title', savedData.title);
+          if (savedData.description) form.setValue('description', savedData.description);
+          if (savedData.category) form.setValue('category', savedData.category, { shouldValidate: true });
+        } catch (error) {
+          console.error("Failed to parse saved form data:", error);
+          localStorage.removeItem('newGrievanceFormData');
+        }
+      }
+    }
+  }, [form]);
+
+  useEffect(() => {
+    // On form value change, save text fields to localStorage
+    if (typeof window !== 'undefined') {
+      const dataToSave = { title, description, category };
+      if (dataToSave.title || dataToSave.description || dataToSave.category) {
+        localStorage.setItem('newGrievanceFormData', JSON.stringify(dataToSave));
+      } else {
+        // If all persisted fields are empty, remove the item
+        localStorage.removeItem('newGrievanceFormData');
+      }
+    }
+  }, [title, description, category]);
+  // ---- END: Persist form data in localStorage ----
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
@@ -99,11 +135,11 @@ export default function NewGrievancePage() {
   }, [router]);
 
   useEffect(() => {
-    if (descriptionValue && descriptionValue.length > 30) {
+    if (description && description.length > 30) {
       const handler = setTimeout(() => {
         startCategorizing(async () => {
           try {
-            const result = await autoCategorizeGrievance({ description: descriptionValue });
+            const result = await autoCategorizeGrievance({ description: description });
             form.setValue("category", result.suggestedCategory, { shouldValidate: true });
             toast({ title: "AI Suggestion", description: `We've suggested a category based on your description.` });
           } catch (error) {
@@ -114,7 +150,7 @@ export default function NewGrievancePage() {
 
       return () => clearTimeout(handler);
     }
-  }, [descriptionValue, form, toast]);
+  }, [description, form, toast]);
 
   useEffect(() => {
     let stream: MediaStream;
@@ -344,6 +380,9 @@ export default function NewGrievancePage() {
       description: "Your grievance has been successfully lodged.",
       variant: "default",
     });
+    if (typeof window !== "undefined") {
+      localStorage.removeItem("newGrievanceFormData");
+    }
     setStep(3);
   };
 
@@ -706,7 +745,13 @@ export default function NewGrievancePage() {
                       <Button onClick={() => router.push('/citizen/dashboard')}>
                           Go to Dashboard
                       </Button>
-                      <Button variant="outline" onClick={() => { form.reset(); setStep(1); }}>
+                      <Button variant="outline" onClick={() => {
+                          form.reset();
+                          if (typeof window !== 'undefined') {
+                            localStorage.removeItem('newGrievanceFormData');
+                          }
+                          setStep(1);
+                        }}>
                           Lodge Another Complaint
                       </Button>
                   </div>
@@ -716,5 +761,3 @@ export default function NewGrievancePage() {
       </div>
   );
 }
-
-    
