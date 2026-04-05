@@ -43,9 +43,9 @@ export default function LoginPage() {
                 <TabsTrigger value="admin">Admin</TabsTrigger>
               </TabsList>
             </CardHeader>
-            <CardContent className="pt-0">
-               <CardDescription className="text-center mb-6">
-                  Login as a {role}. Please select your login method.
+            <CardContent>
+               <CardDescription className="text-center pt-6">
+                  Sign in to your {role} account.
                 </CardDescription>
               <TabsContent value="citizen" className="m-0">
                 <LoginForm />
@@ -75,74 +75,45 @@ export default function LoginPage() {
 }
 
 function LoginForm() {
-  const [loginMethod, setLoginMethod] = useState("email");
   const [showPassword, setShowPassword] = useState(false);
 
   return (
-    <Tabs defaultValue="email" onValueChange={setLoginMethod} className="w-full">
-      <TabsList className="grid w-full grid-cols-2">
-        <TabsTrigger value="email">Email & Password</TabsTrigger>
-        <TabsTrigger value="mobile">Mobile & OTP</TabsTrigger>
-      </TabsList>
-      <div className="pt-6">
-        <TabsContent value="email" className="m-0">
-          <form className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input id="email" type="email" placeholder="name@example.com" required />
-            </div>
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="password">Password</Label>
-                <Link href="#" className="text-sm font-medium text-primary hover:underline">
-                  Forgot password?
-                </Link>
-              </div>
-              <div className="relative">
-                <Input
-                  id="password"
-                  type={showPassword ? "text" : "password"}
-                  required
-                  className="pr-10"
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="absolute inset-y-0 right-0 h-full w-auto px-3 py-2 text-muted-foreground"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                >
-                  {showPassword ? <EyeOff /> : <Eye />}
-                  <span className="sr-only">
-                    {showPassword ? "Hide password" : "Show password"}
-                  </span>
-                </Button>
-              </div>
-            </div>
-            <Button type="submit" className="w-full !mt-6">
-              Login with Email
-            </Button>
-          </form>
-        </TabsContent>
-        <TabsContent value="mobile" className="m-0">
-          <form className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="mobile">Mobile Number</Label>
-              <Input id="mobile" type="tel" placeholder="9876543210" required />
-            </div>
-            <Button type="button" className="w-full" variant="secondary">
-              Send OTP
-            </Button>
-            <div className="space-y-2">
-              <Label htmlFor="otp">Enter OTP</Label>
-              <Input id="otp" type="text" placeholder="123456" />
-            </div>
-            <Button type="submit" className="w-full">
-              Login with OTP
-            </Button>
-          </form>
-        </TabsContent>
+    <form className="space-y-4 pt-6">
+      <div className="space-y-2">
+        <Label htmlFor="username">Email or Mobile Number</Label>
+        <Input id="username" placeholder="name@example.com or 9876543210" required />
       </div>
-    </Tabs>
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <Label htmlFor="password">Password</Label>
+          <Link href="#" className="text-sm font-medium text-primary hover:underline">
+            Forgot password?
+          </Link>
+        </div>
+        <div className="relative">
+          <Input
+            id="password"
+            type={showPassword ? "text" : "password"}
+            required
+            className="pr-10"
+          />
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="absolute inset-y-0 right-0 h-full w-auto px-3 py-2 text-muted-foreground"
+            onClick={() => setShowPassword((prev) => !prev)}
+          >
+            {showPassword ? <EyeOff /> : <Eye />}
+            <span className="sr-only">
+              {showPassword ? "Hide password" : "Show password"}
+            </span>
+          </Button>
+        </div>
+      </div>
+      <Button type="submit" className="w-full !mt-6">
+        Login
+      </Button>
+    </form>
   );
 }
