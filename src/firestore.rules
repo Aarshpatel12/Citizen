@@ -1,0 +1,11 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{userId} {
+      // Users can only read, update, and delete their own data.
+      allow read, update, delete: if request.auth != null && request.auth.uid == userId;
+      // A newly created user can create their own profile.
+      allow create: if request.auth.uid == userId;
+    }
+  }
+}
