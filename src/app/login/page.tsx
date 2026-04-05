@@ -111,7 +111,6 @@ function LoginForm() {
       });
       router.push('/');
     } catch (error: any) {
-      console.error("Login failed:", error);
       toast({
         variant: "destructive",
         title: "Login Failed",
