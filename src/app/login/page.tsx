@@ -18,9 +18,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LogoOfIndia } from "@/components/icons/logo-of-india";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { signInWithEmailAndPassword } from "firebase/auth";
-import { auth } from "@/lib/firebase/client";
-import { firebaseConfig } from "@/lib/firebase/config";
+import { signInWithEmailAndPassword, signOut } from "firebase/auth";
+import { doc, getDoc } from "firebase/firestore";
+import { auth, db } from "@/lib/firebase/client";
 
 type Role = "citizen" | "department" | "admin";
 
@@ -97,24 +97,46 @@ function LoginForm() {
       toast({
         variant: "destructive",
         title: "Login Failed",
-        description: "Please enter a valid email address. Mobile number login is not yet supported.",
+        description: "Please enter a valid email address.",
       });
       setIsLoading(false);
       return;
     }
 
     try {
-      await signInWithEmailAndPassword(auth, email, password);
-      toast({
-        title: "Login Successful!",
-        description: "Redirecting...",
-      });
-      router.push('/');
+      const userCredential = await signInWithEmailAndPassword(auth, email, password);
+      const user = userCredential.user;
+      
+      const userDocRef = doc(db, "users", user.uid);
+      const userDoc = await getDoc(userDocRef);
+
+      if (userDoc.exists()) {
+        const userData = userDoc.data();
+        const userRole = userData.role;
+
+        toast({
+          title: "Login Successful!",
+          description: "Redirecting to your dashboard...",
+        });
+
+        if (userRole === 'citizen') {
+          router.push('/citizen/dashboard');
+        } else {
+          router.push('/');
+        }
+      } else {
+         toast({
+          variant: "destructive",
+          title: "Login Failed",
+          description: "User profile not found in database. Please contact support.",
+        });
+        await signOut(auth);
+      }
     } catch (error: any) {
       toast({
         variant: "destructive",
         title: "Login Failed",
-        description: error.message,
+        description: "Invalid email or password. Please try again.",
       });
     } finally {
       setIsLoading(false);
@@ -124,8 +146,8 @@ function LoginForm() {
   return (
     <form className="space-y-4 pt-6" onSubmit={handleLogin}>
       <div className="space-y-2">
-        <Label htmlFor="username">Email or Mobile Number</Label>
-        <Input name="username" id="username" placeholder="name@example.com or 9876543210" required />
+        <Label htmlFor="username">Email Address</Label>
+        <Input name="username" id="username" placeholder="name@example.com" required />
       </div>
       <div className="space-y-2">
         <div className="flex items-center justify-between">
