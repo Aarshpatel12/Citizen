@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -15,7 +16,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LogoOfIndia } from "@/components/icons/logo-of-india";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, Loader2 } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { signInWithEmailAndPassword } from "firebase/auth";
+import { auth } from "@/lib/firebase/client";
 
 type Role = "citizen" | "department" | "admin";
 
@@ -76,12 +80,51 @@ export default function LoginPage() {
 
 function LoginForm() {
   const [showPassword, setShowPassword] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const router = useRouter();
+  const { toast } = useToast();
+
+  const handleLogin = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setIsLoading(true);
+
+    const formData = new FormData(event.currentTarget);
+    const email = formData.get("username") as string;
+    const password = formData.get("password") as string;
+
+    if (!email.includes('@')) {
+      toast({
+        variant: "destructive",
+        title: "Login Failed",
+        description: "Please enter a valid email address. Mobile number login is not yet supported.",
+      });
+      setIsLoading(false);
+      return;
+    }
+
+    try {
+      await signInWithEmailAndPassword(auth, email, password);
+      toast({
+        title: "Login Successful!",
+        description: "Redirecting...",
+      });
+      router.push('/');
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Login Failed",
+        description: error.message,
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   return (
-    <form className="space-y-4 pt-6">
+    <form className="space-y-4 pt-6" onSubmit={handleLogin}>
       <div className="space-y-2">
         <Label htmlFor="username">Email or Mobile Number</Label>
-        <Input id="username" placeholder="name@example.com or 9876543210" required />
+        <Input name="username" id="username" placeholder="name@example.com or 9876543210" required />
       </div>
       <div className="space-y-2">
         <div className="flex items-center justify-between">
@@ -92,6 +135,7 @@ function LoginForm() {
         </div>
         <div className="relative">
           <Input
+            name="password"
             id="password"
             type={showPassword ? "text" : "password"}
             required
@@ -111,7 +155,8 @@ function LoginForm() {
           </Button>
         </div>
       </div>
-      <Button type="submit" className="w-full !mt-6">
+      <Button type="submit" className="w-full !mt-6" disabled={isLoading}>
+        {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
         Login
       </Button>
     </form>

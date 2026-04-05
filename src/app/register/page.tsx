@@ -17,30 +17,90 @@ import { Label } from "@/components/ui/label";
 import { LogoOfIndia } from "@/components/icons/logo-of-india";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { createUserWithEmailAndPassword, updateProfile } from "firebase/auth";
+import { doc, setDoc } from "firebase/firestore";
+import { auth, db } from "@/lib/firebase/client";
 
 export default function RegisterPage() {
   const router = useRouter();
   const { toast } = useToast();
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  // A mock list of districts for the dropdown. In a real app, this would come from an API.
+  const [isLoading, setIsLoading] = useState(false);
+  const [district, setDistrict] = useState("");
   const districts = ["Delhi", "Mumbai", "Bengaluru", "Chennai", "Kolkata", "Hyderabad", "Pune", "Ludhiana"];
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    // In a real app, you would handle form submission, like calling an API.
-    // For this example, we'll just show the success toast.
-    toast({
-      title: "Registration Successful!",
-      description: "Your account has been created. Redirecting to login...",
-    });
+    setIsLoading(true);
 
-    // Redirect to login page after a short delay
-    setTimeout(() => {
-      router.push('/login');
-    }, 2000);
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    const fullName = formData.get("fullName") as string;
+    const email = formData.get("email") as string;
+    const mobile = formData.get("mobile") as string;
+    const aadhaar = formData.get("aadhaar") as string;
+    const address = formData.get("address") as string;
+    const password = formData.get("password") as string;
+    const confirmPassword = formData.get("confirm-password") as string;
+
+    if (password !== confirmPassword) {
+      toast({
+        variant: "destructive",
+        title: "Registration Failed",
+        description: "Passwords do not match.",
+      });
+      setIsLoading(false);
+      return;
+    }
+
+    if (!district) {
+      toast({
+        variant: "destructive",
+        title: "Registration Failed",
+        description: "Please select a district.",
+      });
+      setIsLoading(false);
+      return;
+    }
+
+    try {
+      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+      const user = userCredential.user;
+
+      await updateProfile(user, {
+        displayName: fullName,
+      });
+
+      await setDoc(doc(db, "users", user.uid), {
+        fullName,
+        email,
+        mobile,
+        aadhaar,
+        district,
+        address,
+      });
+
+      toast({
+        title: "Registration Successful!",
+        description: "Your account has been created. Redirecting to login...",
+      });
+
+      setTimeout(() => {
+        router.push('/login');
+      }, 2000);
+
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Registration Failed",
+        description: error.message,
+      });
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -61,33 +121,33 @@ export default function RegisterPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="fullName">Full Name</Label>
-                <Input id="fullName" placeholder="John Doe" required />
+                <Input id="fullName" name="fullName" placeholder="John Doe" required />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="email">Email Address</Label>
-                <Input id="email" type="email" placeholder="m@example.com" required />
+                <Input id="email" name="email" type="email" placeholder="m@example.com" required />
               </div>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="mobile">Mobile Number</Label>
-                <Input id="mobile" type="tel" placeholder="9876543210" required />
+                <Input id="mobile" name="mobile" type="tel" placeholder="9876543210" required />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="aadhaar">Aadhaar / ID No. (Optional)</Label>
-                <Input id="aadhaar" placeholder="XXXX XXXX XXXX" />
+                <Input id="aadhaar" name="aadhaar" placeholder="XXXX XXXX XXXX" />
               </div>
             </div>
             <div className="space-y-2">
               <Label htmlFor="district">District/City</Label>
-              <Select>
-                <SelectTrigger id="district">
+              <Select onValueChange={setDistrict} value={district}>
+                <SelectTrigger id="district" name="district">
                   <SelectValue placeholder="Select your district/city" />
                 </SelectTrigger>
                 <SelectContent>
-                  {districts.map((district) => (
-                    <SelectItem key={district} value={district}>
-                      {district}
+                  {districts.map((d) => (
+                    <SelectItem key={d} value={d}>
+                      {d}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -95,7 +155,7 @@ export default function RegisterPage() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="address">Full Address</Label>
-              <Textarea id="address" placeholder="Enter your full street address, including pincode" required />
+              <Textarea id="address" name="address" placeholder="Enter your full street address, including pincode" required />
             </div>
              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
@@ -103,6 +163,7 @@ export default function RegisterPage() {
                     <div className="relative">
                       <Input
                         id="password"
+                        name="password"
                         type={showPassword ? "text" : "password"}
                         required
                         className="pr-10"
@@ -126,6 +187,7 @@ export default function RegisterPage() {
                     <div className="relative">
                       <Input
                         id="confirm-password"
+                        name="confirm-password"
                         type={showConfirmPassword ? "text" : "password"}
                         required
                         className="pr-10"
@@ -145,7 +207,8 @@ export default function RegisterPage() {
                     </div>
                 </div>
             </div>
-            <Button type="submit" className="w-full !mt-6" size="lg">
+            <Button type="submit" className="w-full !mt-6" size="lg" disabled={isLoading}>
+              {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Create Account
             </Button>
           </form>
