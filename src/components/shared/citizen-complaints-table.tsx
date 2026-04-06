@@ -2,6 +2,7 @@
 "use client";
 
 import React, { useEffect, useState, useMemo } from "react";
+import Link from "next/link";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { collection, query, where, onSnapshot, Timestamp } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase/client";
@@ -289,9 +290,11 @@ export function CitizenComplaintsTable() {
                             <FileText className="mr-2 h-4 w-4" />
                             <span>View Details</span>
                           </DropdownMenuItem>
-                          <DropdownMenuItem disabled={complaint.status !== 'Pending'}>
-                            <Edit className="mr-2 h-4 w-4" />
-                            <span>Edit</span>
+                          <DropdownMenuItem asChild disabled={complaint.status !== 'Pending'}>
+                            <Link href={`/grievance/edit/${complaint.id}`}>
+                                <Edit className="mr-2 h-4 w-4" />
+                                <span>Edit</span>
+                            </Link>
                           </DropdownMenuItem>
                           <DropdownMenuSeparator />
                           <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive">

@@ -20,10 +20,11 @@ service cloud.firestore {
       // (Admins/Departments will need separate rules later)
       allow read: if request.auth != null && resource.data.userId == request.auth.uid;
       
-      // For now, users cannot update or delete complaints once filed.
-      allow update, delete: if false;
+      // User can update their own complaint only if its status is 'Pending'.
+      allow update: if request.auth != null && resource.data.userId == request.auth.uid && resource.data.status == 'Pending';
+      
+      // For now, users cannot delete complaints once filed.
+      allow delete: if false;
     }
   }
 }
-
-    
