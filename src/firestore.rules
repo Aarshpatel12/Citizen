@@ -6,30 +6,43 @@ service cloud.firestore {
     return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'super_admin';
   }
 
+  // Helper function to check if the user is a dept_admin for a specific department
+  function isDeptAdmin(department) {
+    let userDoc = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    return request.auth != null && userDoc.role == 'dept_admin' && userDoc.assignedDepartment == department;
+  }
+
   match /databases/{database}/documents {
     match /users/{userId} {
-      // Allow user to create their own profile, ensuring the UID in the document
-      // matches their authentication UID.
-      allow create: if request.auth != null && request.auth.uid == userId
-                      && request.resource.data.uid == request.auth.uid;
+      // Allow user to create their own profile, or a super admin to create a dept_admin
+      allow create: if request.auth != null && (
+        (request.auth.uid == userId && request.resource.data.uid == request.auth.uid) ||
+        (isSuperAdmin() && request.resource.data.role == 'dept_admin')
+      );
 
-      // A user can read, update, or delete their own document.
-      // A super admin can read any user document and list all users.
+      // A user can read their own document. A super admin can read any user document.
       allow read: if (request.auth != null && request.auth.uid == userId) || isSuperAdmin();
-      allow update, delete: if request.auth != null && request.auth.uid == userId;
+      
+      // A user can update their own document. A super admin can also update any document.
+      allow update: if (request.auth != null && request.auth.uid == userId) || isSuperAdmin();
+
+      // Only a user can delete their own document. Super admins cannot delete users from the client.
+      allow delete: if request.auth != null && request.auth.uid == userId;
     }
     
     match /complaints/{complaintId} {
       // Any authenticated user can create a complaint, as long as they are the owner.
       allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
       
-      // The user who created it or a super admin can read it.
-      allow read: if (request.auth != null && resource.data.userId == request.auth.uid) || isSuperAdmin();
+      // The user who created it, the assigned dept admin, or a super admin can read it.
+      allow read: if (request.auth != null && (resource.data.userId == request.auth.uid || isDeptAdmin(resource.data.category))) || isSuperAdmin();
       
       // User can update their own complaint only if its status is 'Pending'.
-      allow update: if request.auth != null && resource.data.userId == request.auth.uid && resource.data.status == 'Pending';
+      // Dept Admin can update a complaint if it is in their department.
+      allow update: if (request.auth != null && resource.data.userId == request.auth.uid && resource.data.status == 'Pending') || 
+                     isDeptAdmin(resource.data.category);
       
-      // User can withdraw (delete) their own complaint only if its status is 'Pending'.
+      // User can withdraw (delete) their own complaint only if its status is 'Pending'. Dept admin cannot delete.
       allow delete: if request.auth != null && resource.data.userId == request.auth.uid && resource.data.status == 'Pending';
     }
   }
