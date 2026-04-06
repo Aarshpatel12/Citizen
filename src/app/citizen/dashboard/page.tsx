@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState, useMemo } from "react";
@@ -14,7 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { CitizenComplaintsTable } from "@/components/shared/citizen-complaints-table";
 
 // Chart Components
-import { Bar, BarChart, Pie, PieChart, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, XAxis, YAxis } from "recharts";
 import {
   ChartContainer,
   ChartLegend,
@@ -43,12 +44,22 @@ interface Complaint {
   deadline?: string;
 }
 
-const barChartConfig = {
+const departmentChartConfig = {
   complaints: {
     label: "Complaints",
-    color: "hsl(var(--chart-1))",
   },
+  Water: { label: "Water", color: "hsl(var(--chart-1))" },
+  Electricity: { label: "Electricity", color: "hsl(var(--chart-2))" },
+  Roads: { label: "Roads", color: "hsl(var(--chart-3))" },
+  Sanitation: { label: "Sanitation", color: "hsl(var(--chart-4))" },
+  "Health Department": { label: "Health", color: "hsl(var(--chart-5))" },
+  "Education Department": { label: "Education", color: "hsl(var(--chart-1))" },
+  "Transport Department": { label: "Transport", color: "hsl(var(--chart-2))" },
+  "Revenue Department": { label: "Revenue", color: "hsl(var(--chart-3))" },
+  "Public Works Department": { label: "PWD", color: "hsl(var(--chart-4))" },
+  Other: { label: "Other", color: "hsl(var(--secondary))" },
 } satisfies ChartConfig;
+
 
 const statusChartConfig = {
   complaints: {
@@ -206,26 +217,29 @@ export default function CitizenDashboardPage() {
             <Card>
                 <CardHeader>
                     <CardTitle>Complaints by Department</CardTitle>
-                    <CardDescription>Breakdown of your grievances by the assigned department.</CardDescription>
+                    <CardDescription>Breakdown of your grievances by assigned department.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <ChartContainer config={barChartConfig} className="h-[250px] w-full">
-                        <BarChart accessibilityLayer data={departmentChartData} layout="vertical" margin={{ left: 10 }}>
-                           <YAxis
+                    <ChartContainer config={departmentChartConfig} className="h-[250px] w-full">
+                        <BarChart data={departmentChartData} margin={{ top: 5, right: 20, left: -10, bottom: 5 }}>
+                            <CartesianGrid vertical={false} strokeDasharray="3 3" />
+                            <XAxis
                                 dataKey="name"
-                                type="category"
                                 tickLine={false}
-                                tickMargin={10}
                                 axisLine={false}
-                                className="text-xs"
-                                tickFormatter={(value) => value.slice(0, 15) + (value.length > 15 ? '...' : '')}
+                                tickMargin={8}
+                                tickFormatter={(value) => (departmentChartConfig[value as keyof typeof departmentChartConfig]?.label || value).substring(0, 10)}
                             />
-                            <XAxis dataKey="complaints" type="number" hide />
-                            <ChartTooltip 
-                                cursor={false} 
-                                content={<ChartTooltipContent hideLabel />} 
+                            <YAxis tickLine={false} axisLine={false} />
+                            <ChartTooltip
+                                cursor={true}
+                                content={<ChartTooltipContent indicator="dot" />}
                             />
-                            <Bar dataKey="complaints" layout="vertical" radius={5} fill="var(--color-complaints)" />
+                            <Bar dataKey="complaints" radius={[4, 4, 0, 0]}>
+                                {departmentChartData.map((entry) => (
+                                    <Cell key={`cell-${entry.name}`} fill={(departmentChartConfig[entry.name as keyof typeof departmentChartConfig] || departmentChartConfig.Other).color} />
+                                ))}
+                            </Bar>
                         </BarChart>
                     </ChartContainer>
                 </CardContent>
