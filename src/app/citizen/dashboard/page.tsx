@@ -290,40 +290,40 @@ export default function CitizenDashboardPage() {
       </div>
       
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <Card>
+        <Card className="bg-primary/5 border-primary/20">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Total Complaints</CardTitle>
-            <FileText className="h-4 w-4 text-muted-foreground" />
+            <FileText className="h-4 w-4 text-primary" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{dashboardStats.totalComplaints}</div>
             <p className="text-xs text-muted-foreground">grievances lodged all time</p>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="bg-chart-5/10 border-chart-5/20">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Open Complaints</CardTitle>
-            <Loader2 className="h-4 w-4 text-muted-foreground animate-spin" />
+            <Loader2 className="h-4 w-4 text-chart-5 animate-spin" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{dashboardStats.openComplaints}</div>
             <p className="text-xs text-muted-foreground">pending or in-progress</p>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="bg-chart-4/10 border-chart-4/20">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Avg. Resolution Time</CardTitle>
-            <Clock className="h-4 w-4 text-muted-foreground" />
+            <Clock className="h-4 w-4 text-chart-4" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{dashboardStats.avgResolutionTime}</div>
             <p className="text-xs text-muted-foreground">for resolved complaints</p>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="bg-accent/5 border-accent/20">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Active Range</CardTitle>
-            <CalendarDays className="h-4 w-4 text-muted-foreground" />
+            <CalendarDays className="h-4 w-4 text-accent" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{dashboardStats.activeRange}</div>
