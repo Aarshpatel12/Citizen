@@ -4,11 +4,12 @@ import { useEffect, useState, useMemo } from "react";
 import { onSnapshot, collection, Timestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
 import { useToast } from "@/hooks/use-toast";
+import { formatDistanceStrict } from "date-fns";
 
 // UI Components
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Loader2, BarChart2 } from "lucide-react";
+import { Loader2, BarChart2, Clock, AlertTriangle, Users } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 
@@ -21,13 +22,23 @@ import {
   type ChartConfig,
 } from "@/components/ui/chart";
 
-// Type definition for a complaint
+// Type definitions
 interface Complaint {
   id: string;
   category: string;
   status: "Pending" | "In-Progress" | "Resolved" | "Rejected" | "Re-assignment Requested";
   createdAt: Timestamp;
+  updatedAt: Timestamp;
+  deadline?: string;
 }
+
+interface UserProfile {
+  uid: string;
+  role: string;
+  fullName: string;
+  assignedDepartment?: string;
+}
+
 
 // Chart configurations
 const departmentChartConfig = {
@@ -50,25 +61,49 @@ const statusChartConfig = {
 export default function AnalyticsPage() {
   const { toast } = useToast();
   const [allComplaints, setAllComplaints] = useState<Complaint[]>([]);
+  const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
   const [loadingData, setLoadingData] = useState(true);
   const [selectedDept, setSelectedDept] = useState<string>("All");
 
   // Data fetching for analytics
   useEffect(() => {
     setLoadingData(true);
+    let complaintsLoaded = false;
+    let usersLoaded = false;
+
+    const allDataLoaded = () => {
+        if(complaintsLoaded && usersLoaded) {
+            setLoadingData(false);
+        }
+    }
 
     const complaintsUnsubscribe = onSnapshot(collection(db, "complaints"), (snapshot) => {
         const complaintsData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }) as Complaint);
         setAllComplaints(complaintsData);
-        setLoadingData(false);
+        complaintsLoaded = true;
+        allDataLoaded();
     }, (err) => {
         console.error("Error fetching complaints:", err);
         toast({variant: 'destructive', title: "Failed to load complaint data"});
-        setLoadingData(false);
+        complaintsLoaded = true;
+        allDataLoaded();
+    });
+
+    const usersUnsubscribe = onSnapshot(collection(db, "users"), (snapshot) => {
+        const usersData = snapshot.docs.map(doc => ({ ...doc.data(), uid: doc.id }) as UserProfile);
+        setAllUsers(usersData);
+        usersLoaded = true;
+        allDataLoaded();
+    }, (err) => {
+        console.error("Error fetching users:", err);
+        toast({variant: 'destructive', title: "Failed to load user data"});
+        usersLoaded = true;
+        allDataLoaded();
     });
 
     return () => {
         complaintsUnsubscribe();
+        usersUnsubscribe();
     }
   }, [toast]);
 
@@ -120,6 +155,37 @@ export default function AnalyticsPage() {
     }));
   }, [filteredComplaints, selectedDept]);
 
+  // Memoized calculation for department-specific metric cards
+  const departmentMetrics = useMemo(() => {
+    if (selectedDept === 'All' || !filteredComplaints.length) {
+        return null;
+    }
+
+    // Avg Resolution Time
+    const resolvedComplaints = filteredComplaints.filter(c => c.status === 'Resolved' && c.createdAt && c.updatedAt);
+    let avgResolutionTime: string | number = "N/A";
+    if (resolvedComplaints.length > 0) {
+      const totalResolutionTime = resolvedComplaints.reduce((acc, c) => {
+        const resolutionTime = c.updatedAt.toMillis() - c.createdAt.toMillis();
+        return acc + resolutionTime;
+      }, 0);
+      avgResolutionTime = formatDistanceStrict(0, totalResolutionTime / resolvedComplaints.length, { unit: 'day' });
+    }
+    
+    // Overdue Complaints
+    const now = new Date();
+    const overdueComplaints = filteredComplaints.filter(c => 
+        (c.status === 'Pending' || c.status === 'In-Progress') && c.deadline && (new Date(c.deadline) < now)
+    ).length;
+
+    // Total Workforce (Admins + Sub-members)
+    const totalWorkforce = allUsers.filter(u => 
+        (u.role === 'dept_sub_member' || u.role === 'dept_admin') && u.assignedDepartment === selectedDept
+    ).length;
+
+    return { avgResolutionTime, overdueComplaints, totalWorkforce };
+}, [selectedDept, filteredComplaints, allUsers]);
+
 
   return (
     <div className="grid gap-6">
@@ -135,7 +201,7 @@ export default function AnalyticsPage() {
             <CardDescription>
               {selectedDept === 'All' 
                 ? 'Total number of grievances received by each department.'
-                : `Status breakdown for all grievances in the ${selectedDept} department.`
+                : `Key metrics and status breakdown for grievances in the ${selectedDept} department.`
               }
             </CardDescription>
           </div>
@@ -157,77 +223,113 @@ export default function AnalyticsPage() {
             <div className="flex h-[450px] w-full items-center justify-center">
               <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
             </div>
-          ) : selectedDept === 'All' ? (
-            complaintsByDept.length > 0 ? (
-              <ChartContainer config={departmentChartConfig} className="h-[450px] w-full">
-                <BarChart
-                  data={complaintsByDept}
-                  layout="vertical"
-                  margin={{ top: 5, right: 20, left: 10, bottom: 5 }}
-                  accessibilityLayer
-                >
-                  <CartesianGrid horizontal={false} />
-                  <YAxis
-                    dataKey="name"
-                    type="category"
-                    tickLine={false}
-                    axisLine={false}
-                    tickMargin={8}
-                    tickFormatter={(value) => value.length > 15 ? `${value.substring(0, 15)}...` : value}
-                    className="text-xs"
-                    width={120}
-                  />
-                  <XAxis type="number" dataKey="complaints" />
-                  <ChartTooltip
-                    cursor={true}
-                    content={<ChartTooltipContent indicator="dot" />}
-                  />
-                  <Bar dataKey="complaints" fill="var(--color-complaints)" radius={[0, 4, 4, 0]} />
-                </BarChart>
-              </ChartContainer>
-            ) : (
-               <div className="flex h-[450px] w-full flex-col items-center justify-center text-center">
-                  <BarChart2 className="h-12 w-12 text-muted-foreground" />
-                  <p className="mt-4 text-sm font-medium text-muted-foreground">No Complaint Data Available</p>
-                  <p className="text-xs text-muted-foreground">Complaint data will appear here once submitted.</p>
-              </div>
-            )
-          ) : ( // Render status breakdown chart
-            statusBreakdownData.length > 0 ? (
-              <ChartContainer config={statusChartConfig} className="h-[450px] w-full">
-                 <BarChart
-                  data={statusBreakdownData}
-                  layout="horizontal"
-                  margin={{ top: 5, right: 20, left: 10, bottom: 5 }}
-                  accessibilityLayer
-                >
-                  <CartesianGrid vertical={false} />
-                  <XAxis
-                    dataKey="name"
-                    tickLine={false}
-                    axisLine={false}
-                    tickMargin={8}
-                    className="text-xs"
-                  />
-                  <YAxis type="number" dataKey="complaints" allowDecimals={false} />
-                  <ChartTooltip
-                    cursor={true}
-                    content={<ChartTooltipContent indicator="dot" />}
-                  />
-                  <Bar dataKey="complaints" radius={[4, 4, 0, 0]}>
-                     {statusBreakdownData.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={entry.fill} />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ChartContainer>
-            ) : (
-              <div className="flex h-[450px] w-full flex-col items-center justify-center text-center">
-                  <BarChart2 className="h-12 w-12 text-muted-foreground" />
-                  <p className="mt-4 text-sm font-medium text-muted-foreground">No Complaints Found</p>
-                  <p className="text-xs text-muted-foreground">There is no data for the {selectedDept} department.</p>
-              </div>
-            )
+          ) : (
+            <>
+              {selectedDept !== 'All' && departmentMetrics && (
+                <div className="mb-6 grid gap-4 sm:grid-cols-3">
+                    <Card>
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                            <CardTitle className="text-sm font-medium">Avg. Resolution Time</CardTitle>
+                            <Clock className="h-4 w-4 text-muted-foreground" />
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-2xl font-bold">{departmentMetrics.avgResolutionTime}</div>
+                        </CardContent>
+                    </Card>
+                    <Card>
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                            <CardTitle className="text-sm font-medium">Overdue Complaints</CardTitle>
+                            <AlertTriangle className="h-4 w-4 text-destructive" />
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-2xl font-bold text-destructive">{departmentMetrics.overdueComplaints}</div>
+                        </CardContent>
+                    </Card>
+                    <Card>
+                         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                            <CardTitle className="text-sm font-medium">Total Workforce</CardTitle>
+                            <Users className="h-4 w-4 text-muted-foreground" />
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-2xl font-bold">{departmentMetrics.totalWorkforce}</div>
+                        </CardContent>
+                    </Card>
+                </div>
+               )}
+
+              {selectedDept === 'All' ? (
+                complaintsByDept.length > 0 ? (
+                  <ChartContainer config={departmentChartConfig} className="h-[450px] w-full">
+                    <BarChart
+                      data={complaintsByDept}
+                      layout="vertical"
+                      margin={{ top: 5, right: 20, left: 10, bottom: 5 }}
+                      accessibilityLayer
+                    >
+                      <CartesianGrid horizontal={false} />
+                      <YAxis
+                        dataKey="name"
+                        type="category"
+                        tickLine={false}
+                        axisLine={false}
+                        tickMargin={8}
+                        tickFormatter={(value) => value.length > 15 ? `${value.substring(0, 15)}...` : value}
+                        className="text-xs"
+                        width={120}
+                      />
+                      <XAxis type="number" dataKey="complaints" />
+                      <ChartTooltip
+                        cursor={true}
+                        content={<ChartTooltipContent indicator="dot" />}
+                      />
+                      <Bar dataKey="complaints" fill="var(--color-complaints)" radius={[0, 4, 4, 0]} />
+                    </BarChart>
+                  </ChartContainer>
+                ) : (
+                   <div className="flex h-[450px] w-full flex-col items-center justify-center text-center">
+                      <BarChart2 className="h-12 w-12 text-muted-foreground" />
+                      <p className="mt-4 text-sm font-medium text-muted-foreground">No Complaint Data Available</p>
+                      <p className="text-xs text-muted-foreground">Complaint data will appear here once submitted.</p>
+                  </div>
+                )
+              ) : ( // Render status breakdown chart
+                statusBreakdownData.length > 0 ? (
+                  <ChartContainer config={statusChartConfig} className="h-[450px] w-full">
+                     <BarChart
+                      data={statusBreakdownData}
+                      layout="horizontal"
+                      margin={{ top: 5, right: 20, left: 10, bottom: 5 }}
+                      accessibilityLayer
+                    >
+                      <CartesianGrid vertical={false} />
+                      <XAxis
+                        dataKey="name"
+                        tickLine={false}
+                        axisLine={false}
+                        tickMargin={8}
+                        className="text-xs"
+                      />
+                      <YAxis type="number" dataKey="complaints" allowDecimals={false} />
+                      <ChartTooltip
+                        cursor={true}
+                        content={<ChartTooltipContent indicator="dot" />}
+                      />
+                      <Bar dataKey="complaints" radius={[4, 4, 0, 0]}>
+                         {statusBreakdownData.map((entry, index) => (
+                            <Cell key={`cell-${index}`} fill={entry.fill} />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ChartContainer>
+                ) : (
+                  <div className="flex h-[450px] w-full flex-col items-center justify-center text-center">
+                      <BarChart2 className="h-12 w-12 text-muted-foreground" />
+                      <p className="mt-4 text-sm font-medium text-muted-foreground">No Complaints Found</p>
+                      <p className="text-xs text-muted-foreground">There is no data for the {selectedDept} department.</p>
+                  </div>
+                )
+              )}
+            </>
           )}
         </CardContent>
       </Card>
