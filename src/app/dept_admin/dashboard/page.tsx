@@ -26,7 +26,7 @@ import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { Separator } from "@/components/ui/separator";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 
 
 // Icons
@@ -513,42 +513,49 @@ export default function DepartmentDashboard() {
                 </CardContent>
             </Card>
             <Card>
-                <CardHeader>
-                    <CardTitle>Complaint Issue Breakdown</CardTitle>
-                    <CardDescription>Common issue types based on AI-generated tags.</CardDescription>
-                </CardHeader>
-                <CardContent className="flex items-center justify-center">
-                    {tagBreakdownChartData.length > 0 ? (
-                        <ChartContainer
-                            config={tagBreakdownChartConfig}
-                            className="h-[250px] w-full max-w-[300px]"
-                        >
-                            <PieChart accessibilityLayer>
-                                <ChartTooltip content={<ChartTooltipContent hideLabel />} />
-                                <Pie
-                                    data={tagBreakdownChartData}
-                                    dataKey="value"
-                                    nameKey="name"
-                                    innerRadius={60}
-                                    strokeWidth={5}
-                                >
-                                    {tagBreakdownChartData.map((entry) => (
-                                        <Cell key={`cell-${entry.name}`} fill={`var(--color-${entry.name})`} />
-                                    ))}
-                                </Pie>
-                                <ChartLegend
-                                    content={<ChartLegendContent nameKey="name" />}
-                                />
-                            </PieChart>
-                        </ChartContainer>
-                    ) : (
-                        <div className="flex h-[250px] w-full flex-col items-center justify-center text-center">
-                            <PieChartIcon className="h-12 w-12 text-muted-foreground" />
-                            <p className="mt-4 text-sm font-medium text-muted-foreground">No Tag Data Available</p>
-                            <p className="text-xs text-muted-foreground">AI tags from complaints will appear here.</p>
-                        </div>
-                    )}
-                </CardContent>
+              <CardHeader>
+                  <CardTitle>Complaint Issue Breakdown</CardTitle>
+                  <CardDescription>Common issue types based on AI-generated tags.</CardDescription>
+              </CardHeader>
+              <CardContent className="h-[250px] w-full">
+                  {tagBreakdownChartData.length > 0 ? (
+                      <ChartContainer
+                          config={tagBreakdownChartConfig}
+                          className="h-full w-full"
+                      >
+                          <PieChart accessibilityLayer>
+                              <ChartTooltip content={<ChartTooltipContent hideLabel />} />
+                              <Pie
+                                  data={tagBreakdownChartData}
+                                  dataKey="value"
+                                  nameKey="name"
+                                  cx="35%"
+                                  cy="50%"
+                                  innerRadius={60}
+                                  outerRadius={85}
+                                  strokeWidth={5}
+                              >
+                                  {tagBreakdownChartData.map((entry) => (
+                                      <Cell key={`cell-${entry.name}`} fill={`var(--color-${entry.name})`} />
+                                  ))}
+                              </Pie>
+                              <ChartLegend
+                                  layout="vertical"
+                                  verticalAlign="middle"
+                                  align="right"
+                                  wrapperStyle={{ overflowY: 'auto', maxHeight: '100%' }}
+                                  content={<ChartLegendContent nameKey="name" />}
+                              />
+                          </PieChart>
+                      </ChartContainer>
+                  ) : (
+                      <div className="flex h-full w-full flex-col items-center justify-center text-center">
+                          <PieChartIcon className="h-12 w-12 text-muted-foreground" />
+                          <p className="mt-4 text-sm font-medium text-muted-foreground">No Tag Data Available</p>
+                          <p className="text-xs text-muted-foreground">AI tags from complaints will appear here.</p>
+                      </div>
+                  )}
+              </CardContent>
             </Card>
         </div>
 
@@ -623,87 +630,84 @@ export default function DepartmentDashboard() {
                   )}
               </div>
           </div>
-        </Tabs>
-
-        <div className="mt-2">
-            {activeTab === 'list' && (
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Assigned Grievances</CardTitle>
-                        <CardDescription>Complaints that require your department's attention.</CardDescription>
-                    </CardHeader>
-                    <CardContent className="p-0">
-                      <div className="relative max-h-[60vh] overflow-auto">
-                        <Table>
-                        <TableHeader className="sticky top-0 z-10 bg-muted/95 backdrop-blur supports-[backdrop-filter]:bg-muted/60">
-                            <TableRow>
-                                <TableHead>Complaint No.</TableHead>
-                                <TableHead>Title</TableHead>
-                                <TableHead>Priority</TableHead>
-                                <TableHead>Status</TableHead>
-                                <TableHead>Submitted By</TableHead>
-                                <TableHead>Submitted On</TableHead>
-                                <TableHead>Deadline</TableHead>
-                                <TableHead className="text-right">Actions</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                        {filteredComplaints.length > 0 ? (
-                            filteredComplaints.map((c) => (
-                                <TableRow key={c.id} className={cn(c.priority === 'High' && 'bg-red-50/50')}>
-                                    <TableCell className="font-medium text-primary">{c.applicationNumber}</TableCell>
-                                    <TableCell>{c.title}</TableCell>
-                                    <TableCell>
-                                        {c.priority ? <Badge variant={c.priority === 'High' ? 'destructive' : c.priority === 'Medium' ? 'secondary' : 'outline'} className="flex items-center gap-1 w-fit"><AlertTriangle className={cn("h-3 w-3", c.priority !== 'High' && "hidden")} />{c.priority}</Badge> : 'N/A'}
-                                    </TableCell>
-                                    <TableCell>
-                                        <Badge className={cn(statusStyles[c.status], "font-medium")}>{c.status}</Badge>
-                                    </TableCell>
-                                    <TableCell>{c.userName}</TableCell>
-                                    <TableCell>{format(c.createdAt.toDate(), "dd MMM, yyyy")}</TableCell>
-                                    <TableCell className="text-destructive font-medium">{c.deadline ? format(parseISO(c.deadline), "dd MMM, yyyy") : 'N/A'}</TableCell>
-                                    <TableCell className="text-right">
-                                        <DropdownMenu>
-                                            <DropdownMenuTrigger asChild>
-                                                <Button variant="ghost" className="h-8 w-8 p-0"><MoreHorizontal className="h-4 w-4" /></Button>
-                                            </DropdownMenuTrigger>
-                                            <DropdownMenuContent align="end">
-                                                <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                                                <DropdownMenuItem onClick={() => router.push(`/dept_admin/complaints/view/${c.id}`)}>View Details</DropdownMenuItem>
-                                                <DropdownMenuItem onClick={() => handleUpdateStatusClick(c)}>Update Status</DropdownMenuItem>
-                                                <DropdownMenuSeparator />
-                                                <DropdownMenuItem 
-                                                    onClick={() => handleReassignClick(c)}
-                                                    disabled={c.status !== 'Pending'}
-                                                    className="text-amber-600 focus:bg-amber-100 focus:text-amber-700"
-                                                >
-                                                    <ArrowRightLeft className="mr-2 h-4 w-4" />
-                                                    Not My Department
-                                                </DropdownMenuItem>
-                                            </DropdownMenuContent>
-                                        </DropdownMenu>
-                                    </TableCell>
-                                </TableRow>
-                            ))
-                        ) : (
-                            <TableRow>
-                                <TableCell colSpan={8} className="h-24 text-center">
-                                    No grievances match your filter criteria.
+          <TabsContent value="list">
+             <Card>
+                <CardHeader>
+                    <CardTitle>Assigned Grievances</CardTitle>
+                    <CardDescription>Complaints that require your department's attention.</CardDescription>
+                </CardHeader>
+                <CardContent className="p-0">
+                  <div className="relative max-h-[60vh] overflow-auto">
+                    <Table>
+                    <TableHeader className="sticky top-0 z-10 bg-muted/95 backdrop-blur supports-[backdrop-filter]:bg-muted/60">
+                        <TableRow>
+                            <TableHead>Complaint No.</TableHead>
+                            <TableHead>Title</TableHead>
+                            <TableHead>Priority</TableHead>
+                            <TableHead>Status</TableHead>
+                            <TableHead>Submitted By</TableHead>
+                            <TableHead>Submitted On</TableHead>
+                            <TableHead>Deadline</TableHead>
+                            <TableHead className="text-right">Actions</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                    {filteredComplaints.length > 0 ? (
+                        filteredComplaints.map((c) => (
+                            <TableRow key={c.id} className={cn(c.priority === 'High' && 'bg-red-50/50')}>
+                                <TableCell className="font-medium text-primary">{c.applicationNumber}</TableCell>
+                                <TableCell>{c.title}</TableCell>
+                                <TableCell>
+                                    {c.priority ? <Badge variant={c.priority === 'High' ? 'destructive' : c.priority === 'Medium' ? 'secondary' : 'outline'} className="flex items-center gap-1 w-fit"><AlertTriangle className={cn("h-3 w-3", c.priority !== 'High' && "hidden")} />{c.priority}</Badge> : 'N/A'}
+                                </TableCell>
+                                <TableCell>
+                                    <Badge className={cn(statusStyles[c.status], "font-medium")}>{c.status}</Badge>
+                                </TableCell>
+                                <TableCell>{c.userName}</TableCell>
+                                <TableCell>{format(c.createdAt.toDate(), "dd MMM, yyyy")}</TableCell>
+                                <TableCell className="text-destructive font-medium">{c.deadline ? format(parseISO(c.deadline), "dd MMM, yyyy") : 'N/A'}</TableCell>
+                                <TableCell className="text-right">
+                                    <DropdownMenu>
+                                        <DropdownMenuTrigger asChild>
+                                            <Button variant="ghost" className="h-8 w-8 p-0"><MoreHorizontal className="h-4 w-4" /></Button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent align="end">
+                                            <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                                            <DropdownMenuItem onClick={() => router.push(`/dept_admin/complaints/view/${c.id}`)}>View Details</DropdownMenuItem>
+                                            <DropdownMenuItem onClick={() => handleUpdateStatusClick(c)}>Update Status</DropdownMenuItem>
+                                            <DropdownMenuSeparator />
+                                            <DropdownMenuItem 
+                                                onClick={() => handleReassignClick(c)}
+                                                disabled={c.status !== 'Pending'}
+                                                className="text-amber-600 focus:bg-amber-100 focus:text-amber-700"
+                                            >
+                                                <ArrowRightLeft className="mr-2 h-4 w-4" />
+                                                Not My Department
+                                            </DropdownMenuItem>
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
                                 </TableCell>
                             </TableRow>
-                        )}
-                        </TableBody>
-                    </Table>
-                    </div>
-                    </CardContent>
-                </Card>
-            )}
-            {activeTab === 'map' && (
-                <Card className="h-[70vh]">
-                  <ComplaintMap complaints={filteredComplaints} />
-                </Card>
-            )}
-        </div>
+                        ))
+                    ) : (
+                        <TableRow>
+                            <TableCell colSpan={8} className="h-24 text-center">
+                                No grievances match your filter criteria.
+                            </TableCell>
+                        </TableRow>
+                    )}
+                    </TableBody>
+                </Table>
+                </div>
+                </CardContent>
+            </Card>
+          </TabsContent>
+          <TabsContent value="map">
+            <Card className="h-[70vh]">
+              <ComplaintMap complaints={filteredComplaints} />
+            </Card>
+          </TabsContent>
+        </Tabs>
       </div>
 
        {/* Update Status Modal */}
@@ -848,3 +852,4 @@ export default function DepartmentDashboard() {
     
 
     
+
