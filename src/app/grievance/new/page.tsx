@@ -152,6 +152,8 @@ export default function NewGrievancePage() {
             toast({ title: "AI Suggestion", description: `We've suggested a category based on your description.` });
           } catch (error) {
             console.error("AI categorization failed:", error);
+            // Don't show a toast here to avoid bothering the user if the AI is unavailable.
+            // The user can still select a category manually.
           }
         });
       }, 1000);
@@ -944,7 +946,5 @@ export default function NewGrievancePage() {
       </div>
   );
 }
-
-    
 
     
