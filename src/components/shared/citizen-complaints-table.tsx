@@ -6,6 +6,7 @@ import { onAuthStateChanged, User } from "firebase/auth";
 import { collection, query, where, onSnapshot, Timestamp } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase/client";
 import { format, parseISO } from "date-fns";
+import { cn } from "@/lib/utils";
 
 // UI Components
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -52,22 +53,26 @@ interface Complaint {
   deadline?: string;
 }
 
-const statusStyles: Record<Complaint["status"], { badge: string; icon: React.ReactNode }> = {
+const statusStyles: Record<Complaint["status"], { badge: string; icon: React.ReactNode; timeline: string; }> = {
   Pending: {
     badge: "border-transparent bg-amber-500 text-amber-950 hover:bg-amber-500/80",
-    icon: <Clock className="h-3.5 w-3.5" />
+    icon: <Clock className="h-3.5 w-3.5" />,
+    timeline: "border-amber-500",
   },
   "In-Progress": {
     badge: "border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80",
-    icon: <Loader2 className="h-3.5 w-3.5 animate-spin" />
+    icon: <Loader2 className="h-3.5 w-3.5 animate-spin" />,
+    timeline: "border-slate-400",
   },
   Resolved: {
     badge: "border-transparent bg-green-600 text-white hover:bg-green-600/80",
-    icon: <CheckCircle2 className="h-3.5 w-3.5" />
+    icon: <CheckCircle2 className="h-3.5 w-3.5" />,
+    timeline: "border-green-600",
   },
   Rejected: {
     badge: "border-transparent bg-rose-600 text-white hover:bg-rose-600/80",
-    icon: <XCircle className="h-3.5 w-3.5" />
+    icon: <XCircle className="h-3.5 w-3.5" />,
+    timeline: "border-rose-600",
   },
 };
 
@@ -244,7 +249,13 @@ export function CitizenComplaintsTable() {
                 renderSkeleton()
               ) : filteredComplaints.length > 0 ? (
                 filteredComplaints.map((complaint) => (
-                  <TableRow key={complaint.id} className="hover:bg-primary/5 transition-colors duration-200">
+                  <TableRow
+                    key={complaint.id}
+                    className={cn(
+                      "border-l-4 hover:bg-primary/5 transition-colors duration-200",
+                      statusStyles[complaint.status].timeline
+                    )}
+                  >
                     <TableCell className="font-semibold text-primary">
                       <div className="flex items-center gap-2">
                         {complaint.priority === 'High' && <AlertTriangle className="h-4 w-4 text-destructive" title="High Priority" />}
@@ -254,7 +265,7 @@ export function CitizenComplaintsTable() {
                     <TableCell className="font-medium">{complaint.title}</TableCell>
                     <TableCell className="font-medium text-foreground/80">{complaint.category}</TableCell>
                     <TableCell>
-                      <Badge className={`${statusStyles[complaint.status].badge} gap-1.5 pl-2 pr-3`}>
+                      <Badge className={cn(statusStyles[complaint.status].badge, "gap-1.5 pl-2 pr-3")}>
                         {statusStyles[complaint.status].icon}
                         <span className="font-medium">{complaint.status}</span>
                       </Badge>
