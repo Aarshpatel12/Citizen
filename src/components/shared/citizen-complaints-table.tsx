@@ -5,7 +5,7 @@ import React, { useEffect, useState, useMemo } from "react";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { collection, query, where, onSnapshot, Timestamp } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase/client";
-import { format } from "date-fns";
+import { format, parseISO } from "date-fns";
 
 // UI Components
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -49,6 +49,7 @@ interface Complaint {
   createdAt: Timestamp;
   updatedAt: Timestamp;
   priority?: "High" | "Medium" | "Low";
+  deadline?: string;
 }
 
 const statusStyles: Record<Complaint["status"], { badge: string; icon: React.ReactNode }> = {
@@ -144,12 +145,13 @@ export function CitizenComplaintsTable() {
   const renderSkeleton = () => (
     Array.from({ length: 3 }).map((_, index) => (
       <TableRow key={index}>
-        <TableCell colSpan={7} className="p-0">
+        <TableCell colSpan={8} className="p-0">
             <div className="flex items-center gap-4 p-4">
                 <Skeleton className="h-6 w-24" />
                 <Skeleton className="h-6 w-40" />
                 <Skeleton className="h-6 w-32" />
                 <Skeleton className="h-6 w-28" />
+                <Skeleton className="h-6 w-24" />
                 <Skeleton className="h-6 w-24" />
                 <Skeleton className="h-6 w-24" />
                 <Skeleton className="h-6 w-16 ml-auto" />
@@ -233,6 +235,7 @@ export function CitizenComplaintsTable() {
                 <TableHead>Status</TableHead>
                 <TableHead>Submission Date</TableHead>
                 <TableHead>Last Updated</TableHead>
+                <TableHead>Deadline</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -258,6 +261,9 @@ export function CitizenComplaintsTable() {
                     </TableCell>
                     <TableCell className="text-muted-foreground">{formatDate(complaint.createdAt)}</TableCell>
                     <TableCell className="text-muted-foreground">{formatDate(complaint.updatedAt)}</TableCell>
+                    <TableCell className="font-medium text-destructive">
+                      {complaint.deadline ? format(parseISO(complaint.deadline), "dd MMM, yyyy") : 'N/A'}
+                    </TableCell>
                     <TableCell className="text-right">
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
@@ -288,7 +294,7 @@ export function CitizenComplaintsTable() {
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={7} className="h-48 text-center">
+                  <TableCell colSpan={8} className="h-48 text-center">
                     <div className="flex flex-col items-center justify-center gap-4">
                       <Inbox className="h-12 w-12 text-muted-foreground" />
                       <div className="space-y-1">
