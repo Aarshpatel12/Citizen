@@ -223,9 +223,9 @@ export function CitizenComplaintsTable() {
         </div>
       </CardHeader>
       <CardContent className="p-0">
-        <div className="overflow-x-auto">
+        <div className="relative max-h-[60vh] overflow-auto">
           <Table>
-            <TableHeader className="bg-muted/50">
+            <TableHeader className="sticky top-0 z-10 bg-muted/95 backdrop-blur supports-[backdrop-filter]:bg-muted/60">
               <TableRow>
                 <TableHead className="w-[180px]">Complaint No.</TableHead>
                 <TableHead className="min-w-[200px]">Title</TableHead>
