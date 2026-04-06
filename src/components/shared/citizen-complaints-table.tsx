@@ -58,7 +58,7 @@ const statusStyles: Record<Complaint["status"], { badge: string; icon: React.Rea
     icon: <Clock className="h-3.5 w-3.5" />
   },
   "In-Progress": {
-    badge: "border-transparent bg-sky-500 text-sky-950 hover:bg-sky-500/80",
+    badge: "border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80",
     icon: <Loader2 className="h-3.5 w-3.5 animate-spin" />
   },
   Resolved: {
