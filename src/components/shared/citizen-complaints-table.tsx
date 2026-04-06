@@ -286,9 +286,11 @@ export function CitizenComplaintsTable() {
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                          <DropdownMenuItem>
-                            <FileText className="mr-2 h-4 w-4" />
-                            <span>View Details</span>
+                          <DropdownMenuItem asChild>
+                            <Link href={`/grievance/view/${complaint.id}`}>
+                                <FileText className="mr-2 h-4 w-4" />
+                                <span>View Details</span>
+                            </Link>
                           </DropdownMenuItem>
                           <DropdownMenuItem asChild disabled={complaint.status !== 'Pending'}>
                             <Link href={`/grievance/edit/${complaint.id}`}>
