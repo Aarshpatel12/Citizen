@@ -283,7 +283,13 @@ export default function DepartmentDashboard() {
       <div className="mx-auto grid w-full max-w-7xl gap-6">
         {/* Stats */}
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-            <Card>
+            <Card
+                onClick={() => setStatusFilter("All")}
+                className={cn(
+                    "cursor-pointer transition-colors hover:bg-muted/50",
+                    statusFilter === "All" && "bg-muted ring-2 ring-primary"
+                )}
+            >
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium">Total Assigned</CardTitle>
                 <FileText className="h-4 w-4 text-muted-foreground" />
@@ -292,7 +298,13 @@ export default function DepartmentDashboard() {
                 <div className="text-2xl font-bold">{dashboardStats.total}</div>
                 </CardContent>
             </Card>
-             <Card>
+             <Card
+                onClick={() => setStatusFilter("Pending")}
+                className={cn(
+                    "cursor-pointer transition-colors hover:bg-muted/50",
+                    statusFilter === "Pending" && "bg-muted ring-2 ring-primary"
+                )}
+             >
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium">Pending Review</CardTitle>
                 <Clock className="h-4 w-4 text-muted-foreground" />
@@ -301,7 +313,13 @@ export default function DepartmentDashboard() {
                 <div className="text-2xl font-bold">{dashboardStats.pending}</div>
                 </CardContent>
             </Card>
-             <Card>
+             <Card
+                onClick={() => setStatusFilter("In-Progress")}
+                className={cn(
+                    "cursor-pointer transition-colors hover:bg-muted/50",
+                    statusFilter === "In-Progress" && "bg-muted ring-2 ring-primary"
+                )}
+             >
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium">In-Progress</CardTitle>
                 <Loader2 className="h-4 w-4 text-muted-foreground animate-spin" />
@@ -310,7 +328,13 @@ export default function DepartmentDashboard() {
                 <div className="text-2xl font-bold">{dashboardStats.inProgress}</div>
                 </CardContent>
             </Card>
-            <Card>
+            <Card
+                onClick={() => setStatusFilter("Resolved")}
+                className={cn(
+                    "cursor-pointer transition-colors hover:bg-muted/50",
+                    statusFilter === "Resolved" && "bg-muted ring-2 ring-primary"
+                )}
+            >
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium">Resolved</CardTitle>
                 <CheckCircle className="h-4 w-4 text-muted-foreground" />
