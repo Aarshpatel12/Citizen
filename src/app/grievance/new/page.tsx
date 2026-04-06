@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect, useTransition, useRef } from "react";
@@ -946,5 +945,3 @@ export default function NewGrievancePage() {
       </div>
   );
 }
-
-    
