@@ -15,6 +15,7 @@ import {
   startOfQuarter,
   endOfQuarter,
   subQuarters,
+  parseISO,
 } from "date-fns";
 import { DateRange } from "react-day-picker";
 import { cn } from "@/lib/utils";
@@ -22,11 +23,13 @@ import { cn } from "@/lib/utils";
 // UI Components
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Loader2, BarChart2, Clock, AlertTriangle, Users, Tag, Calendar as CalendarIcon, CalendarClock, CalendarDays, CalendarRange } from "lucide-react";
+import { Loader2, BarChart2, Clock, AlertTriangle, Users, Tag, Calendar as CalendarIcon, CalendarClock, CalendarDays, CalendarRange, List } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
 
 
 // Chart components
@@ -42,12 +45,16 @@ import {
 // Type definitions
 interface Complaint {
   id: string;
+  applicationNumber: string;
+  title: string;
+  userName: string;
   category: string;
   status: "Pending" | "In-Progress" | "Resolved" | "Rejected" | "Re-assignment Requested";
   createdAt: Timestamp;
   updatedAt: Timestamp;
   deadline?: string;
   tags?: string[];
+  priority?: "High" | "Medium" | "Low";
 }
 
 interface UserProfile {
@@ -74,6 +81,21 @@ const statusChartConfig = {
   Rejected: { label: "Rejected", color: "hsl(var(--destructive))" },
   "Re-assignment Requested": { label: "Re-assignment", color: "hsl(var(--chart-3))" }
 } satisfies ChartConfig;
+
+const statusStyles: Record<Complaint["status"], string> = {
+    Pending: "bg-amber-100 text-amber-800 border-amber-200",
+    "In-Progress": "bg-blue-100 text-blue-800 border-blue-200",
+    Resolved: "bg-green-100 text-green-800 border-green-200",
+    Rejected: "bg-red-100 text-red-800 border-red-200",
+    "Re-assignment Requested": "bg-purple-100 text-purple-800 border-purple-200",
+};
+
+const priorityStyles: Record<Complaint['priority'] | 'default', string> = {
+  High: "bg-destructive text-destructive-foreground",
+  Medium: "bg-amber-500 text-amber-950",
+  Low: "bg-blue-500 text-white",
+  default: "bg-muted text-muted-foreground",
+};
 
 
 export default function AnalyticsPage() {
@@ -513,6 +535,67 @@ export default function AnalyticsPage() {
               )}
             </>
           )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2"><List className="h-5 w-5" /> Filtered Grievance Data</CardTitle>
+          <CardDescription>
+            The raw data corresponding to your current filter selections.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Complaint No.</TableHead>
+                  <TableHead>Title</TableHead>
+                  <TableHead>Department</TableHead>
+                  <TableHead>Priority</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Submitted By</TableHead>
+                  <TableHead>Submitted On</TableHead>
+                  <TableHead>Deadline</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {loadingData ? (
+                  [...Array(5)].map((_, i) => (
+                    <TableRow key={i}>
+                      <TableCell colSpan={8}><Skeleton className="h-8 w-full" /></TableCell>
+                    </TableRow>
+                  ))
+                ) : filteredComplaints.length > 0 ? (
+                  filteredComplaints.map((c) => (
+                    <TableRow key={c.id}>
+                      <TableCell className="font-medium text-primary">{c.applicationNumber}</TableCell>
+                      <TableCell>{c.title}</TableCell>
+                      <TableCell>{c.category}</TableCell>
+                      <TableCell>
+                        <Badge variant={c.priority === 'High' ? 'destructive' : c.priority === 'Medium' ? 'secondary' : 'outline'}>
+                          {c.priority || 'N/A'}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <Badge className={cn(statusStyles[c.status], "font-medium")}>{c.status}</Badge>
+                      </TableCell>
+                      <TableCell>{c.userName}</TableCell>
+                      <TableCell>{format(c.createdAt.toDate(), "dd MMM, yyyy")}</TableCell>
+                      <TableCell className="text-destructive font-medium">{c.deadline ? format(parseISO(c.deadline), "dd MMM, yyyy") : 'N/A'}</TableCell>
+                    </TableRow>
+                  ))
+                ) : (
+                  <TableRow>
+                    <TableCell colSpan={8} className="h-24 text-center">
+                      No grievances match your filter criteria.
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </div>
         </CardContent>
       </Card>
     </div>
