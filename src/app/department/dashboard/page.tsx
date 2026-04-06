@@ -41,7 +41,7 @@ export default function DepartmentDashboard() {
         .then((docSnap) => {
           if (docSnap.exists()) {
             const userData = docSnap.data() as UserProfile;
-            if (userData.role === "department") {
+            if (userData.role === "dept_admin") {
               setProfileStatus("loaded");
             } else {
               setProfileStatus("role-mismatch");
@@ -68,7 +68,7 @@ export default function DepartmentDashboard() {
     return (
       <div className="flex min-h-screen w-full flex-col items-center justify-center bg-muted/40 gap-4 text-center px-4">
         <Loader2 className="h-10 w-10 animate-spin text-primary" />
-        <h1 className="text-xl font-semibold">Loading Department Dashboard</h1>
+        <h1 className="text-xl font-semibold">Loading Dept. Admin Dashboard</h1>
         <p className="text-sm text-muted-foreground max-w-sm">Verifying credentials and fetching data...</p>
       </div>
     );
@@ -80,7 +80,7 @@ export default function DepartmentDashboard() {
         <Header />
         <main className="flex-1 p-4 sm:px-6 sm:py-0 md:gap-8 md:p-10">
           <div className="mx-auto grid w-full max-w-6xl gap-2">
-            <h1 className="font-headline text-3xl font-semibold">Department Dashboard</h1>
+            <h1 className="font-headline text-3xl font-semibold">Dept. Admin Dashboard</h1>
             <p className="text-muted-foreground">
               Manage grievances assigned to your department.
             </p>

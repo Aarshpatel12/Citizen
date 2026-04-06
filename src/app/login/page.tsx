@@ -23,7 +23,7 @@ import { LogoOfIndia } from "@/components/icons/logo-of-india";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
-type Role = "citizen" | "department" | "admin";
+type Role = "citizen" | "dept_admin" | "super_admin";
 
 export default function LoginPage() {
   const [role, setRole] = useState<Role>("citizen");
@@ -138,12 +138,12 @@ export default function LoginPage() {
             <CardHeader className="space-y-1">
               <TabsList className="grid w-full grid-cols-3 mb-4">
                 <TabsTrigger value="citizen">Citizen</TabsTrigger>
-                <TabsTrigger value="department">Official</TabsTrigger>
-                <TabsTrigger value="admin">Admin</TabsTrigger>
+                <TabsTrigger value="dept_admin">Dept. Admin</TabsTrigger>
+                <TabsTrigger value="super_admin">Super Admin</TabsTrigger>
               </TabsList>
               <CardTitle className="text-xl text-center">Portal Login</CardTitle>
               <CardDescription className="text-center italic">
-                Authorized access for {role} accounts only
+                Authorized access for {role.replace('_', ' ')} accounts only
               </CardDescription>
             </CardHeader>
             <CardContent>
