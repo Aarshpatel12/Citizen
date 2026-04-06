@@ -1,4 +1,3 @@
-
 "use client";
 
 import Link from "next/link";
@@ -17,6 +16,7 @@ import { FileWarning, LayoutGrid, Loader2, LogOut, PanelLeft, Settings, Shield, 
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { AppPortalContext, UserProfile } from "@/contexts/AppPortalContext";
+import { Badge } from "@/components/ui/badge";
 
 const NavLink = ({ href, icon: Icon, label }: { href: string, icon: React.ElementType, label: string }) => {
   const pathname = usePathname();
