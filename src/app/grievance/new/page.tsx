@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect, useTransition, useRef } from "react";
@@ -484,7 +483,6 @@ export default function NewGrievancePage() {
       const day = now.getDate().toString().padStart(2, '0');
       const datePart = `${year}${month}${day}`;
       const randomPart = Math.floor(1000 + Math.random() * 9000).toString();
-
       const generatedComplaintNumber = `REQ-${datePart}-${randomPart}`;
 
       const complaintData = {
@@ -950,7 +948,5 @@ export default function NewGrievancePage() {
       </div>
   );
 }
-
-    
 
     
