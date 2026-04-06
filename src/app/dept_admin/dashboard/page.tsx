@@ -13,13 +13,16 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
 
 // Icons
-import { Loader2, FileText, CheckCircle, Clock, MoreHorizontal, AlertTriangle, ServerCrash } from "lucide-react";
+import { Loader2, FileText, CheckCircle, Clock, MoreHorizontal, AlertTriangle, ServerCrash, Search, ListFilter, Calendar as CalendarIcon, X } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 
 // App Context
@@ -37,6 +40,7 @@ interface Complaint {
   priority?: "High" | "Medium" | "Low";
   deadline?: string;
   departmentRemarks?: string;
+  location?: string;
 }
 
 const statusStyles: Record<Complaint["status"], string> = {
@@ -59,6 +63,13 @@ export default function DepartmentDashboard() {
   const [newStatus, setNewStatus] = useState<Complaint['status'] | ''>('');
   const [remarks, setRemarks] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Filter states
+  const [searchTerm, setSearchTerm] = useState("");
+  const [statusFilter, setStatusFilter] = useState("All");
+  const [priorityFilter, setPriorityFilter] = useState("All");
+  const [dateFilter, setDateFilter] = useState<Date | undefined>();
+
 
   useEffect(() => {
     // Wait until profile is fully loaded or has failed
@@ -104,8 +115,6 @@ export default function DepartmentDashboard() {
     };
 
     fetchComplaints();
-    // Using onSnapshot would be better for real-time, but getDocs is more robust for debugging permissions.
-    // If this works, we can switch back.
   }, [userProfile, profileStatus, toast]);
 
   const dashboardStats = useMemo(() => {
@@ -115,6 +124,36 @@ export default function DepartmentDashboard() {
     const resolved = complaints.filter(c => c.status === 'Resolved').length;
     return { total, pending, inProgress, resolved };
   }, [complaints]);
+
+  const filteredComplaints = useMemo(() => {
+    return complaints.filter((complaint) => {
+      // Status Filter
+      if (statusFilter !== "All" && complaint.status !== statusFilter) {
+        return false;
+      }
+      // Priority Filter
+      if (priorityFilter !== "All" && complaint.priority !== priorityFilter) {
+        return false;
+      }
+      // Date Filter
+      if (dateFilter && format(complaint.createdAt.toDate(), "yyyy-MM-dd") !== format(dateFilter, "yyyy-MM-dd")) {
+        return false;
+      }
+      // Search Term Filter
+      if (searchTerm) {
+        const term = searchTerm.toLowerCase();
+        const matchesSearch =
+          complaint.applicationNumber.toLowerCase().includes(term) ||
+          complaint.title.toLowerCase().includes(term) ||
+          complaint.userName.toLowerCase().includes(term) ||
+          (complaint.location && complaint.location.toLowerCase().includes(term));
+        if (!matchesSearch) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [complaints, searchTerm, statusFilter, priorityFilter, dateFilter]);
 
   const handleUpdateStatusClick = (complaint: Complaint) => {
     setSelectedComplaint(complaint);
@@ -153,6 +192,15 @@ export default function DepartmentDashboard() {
     }
   };
 
+  const clearFilters = () => {
+      setSearchTerm("");
+      setStatusFilter("All");
+      setPriorityFilter("All");
+      setDateFilter(undefined);
+  }
+  
+  const hasActiveFilters = searchTerm || statusFilter !== "All" || priorityFilter !== "All" || dateFilter;
+
 
   if (pageState === "loading") {
     return (
@@ -165,7 +213,6 @@ export default function DepartmentDashboard() {
     )
   }
 
-  // New error state UI
   if (pageState === "error") {
       return (
         <Card className="flex flex-col items-center justify-center p-8 text-center h-96">
@@ -227,6 +274,67 @@ export default function DepartmentDashboard() {
             <CardHeader>
                 <CardTitle>Assigned Grievances</CardTitle>
                 <CardDescription>Complaints that require your department's attention.</CardDescription>
+                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 pt-4">
+                    <div className="relative flex-grow">
+                        <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                        <Input
+                            placeholder="Search by ID, title, name, or location..."
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            className="pl-8 w-full"
+                        />
+                    </div>
+                    <Popover>
+                        <PopoverTrigger asChild>
+                            <Button
+                                variant={"outline"}
+                                className={cn(
+                                    "w-full sm:w-auto justify-start text-left font-normal",
+                                    !dateFilter && "text-muted-foreground"
+                                )}
+                            >
+                                <CalendarIcon className="mr-2 h-4 w-4" />
+                                {dateFilter ? format(dateFilter, "PPP") : <span>Filter by date</span>}
+                            </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0" align="start">
+                            <Calendar mode="single" selected={dateFilter} onSelect={setDateFilter} initialFocus />
+                        </PopoverContent>
+                    </Popover>
+
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button variant="outline" className="w-full sm:w-auto">
+                                <ListFilter className="mr-2 h-4 w-4" />
+                                Filters
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                            <DropdownMenuLabel>Status</DropdownMenuLabel>
+                            <DropdownMenuRadioGroup value={statusFilter} onValueChange={setStatusFilter}>
+                                <DropdownMenuRadioItem value="All">All</DropdownMenuRadioItem>
+                                <DropdownMenuRadioItem value="Pending">Pending</DropdownMenuRadioItem>
+                                <DropdownMenuRadioItem value="In-Progress">In-Progress</DropdownMenuRadioItem>
+                                <DropdownMenuRadioItem value="Resolved">Resolved</DropdownMenuRadioItem>
+                                <DropdownMenuRadioItem value="Rejected">Rejected</DropdownMenuRadioItem>
+                            </DropdownMenuRadioGroup>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuLabel>Priority</DropdownMenuLabel>
+                            <DropdownMenuRadioGroup value={priorityFilter} onValueChange={setPriorityFilter}>
+                                <DropdownMenuRadioItem value="All">All</DropdownMenuRadioItem>
+                                <DropdownMenuRadioItem value="High">High</DropdownMenuRadioItem>
+                                <DropdownMenuRadioItem value="Medium">Medium</DropdownMenuRadioItem>
+                                <DropdownMenuRadioItem value="Low">Low</DropdownMenuRadioItem>
+                            </DropdownMenuRadioGroup>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                    {hasActiveFilters && (
+                        <Button variant="ghost" onClick={clearFilters} className="text-muted-foreground">
+                            <X className="mr-2 h-4 w-4" />
+                            Clear
+                        </Button>
+                    )}
+                </div>
             </CardHeader>
             <CardContent>
                 <Table>
@@ -243,8 +351,8 @@ export default function DepartmentDashboard() {
                     </TableRow>
                 </TableHeader>
                 <TableBody>
-                {complaints.length > 0 ? (
-                    complaints.map((c) => (
+                {filteredComplaints.length > 0 ? (
+                    filteredComplaints.map((c) => (
                         <TableRow key={c.id} className={cn(c.priority === 'High' && 'bg-red-50/50')}>
                             <TableCell className="font-medium text-primary">{c.applicationNumber}</TableCell>
                             <TableCell>{c.title}</TableCell>
@@ -274,7 +382,7 @@ export default function DepartmentDashboard() {
                 ) : (
                     <TableRow>
                         <TableCell colSpan={8} className="h-24 text-center">
-                            No grievances assigned to your department yet.
+                            No grievances match your filter criteria.
                         </TableCell>
                     </TableRow>
                 )}
