@@ -51,7 +51,16 @@ import {
   Loader2,
   CheckCircle2,
   XCircle,
-  Inbox
+  Inbox,
+  Droplet,
+  Zap,
+  Milestone,
+  HeartPulse,
+  Book,
+  Bus,
+  Landmark,
+  Construction,
+  Grip
 } from "lucide-react";
 
 interface Complaint {
@@ -66,27 +75,36 @@ interface Complaint {
   deadline?: string;
 }
 
-const statusStyles: Record<Complaint["status"], { badge: string; icon: React.ReactNode; timeline: string; }> = {
+const statusStyles: Record<Complaint["status"], { badge: string; icon: React.ReactNode; }> = {
   Pending: {
-    badge: "border-transparent bg-amber-500 text-amber-950 hover:bg-amber-500/80",
+    badge: "bg-chart-5/10 text-chart-5 border-chart-5/20",
     icon: <Clock className="h-3.5 w-3.5" />,
-    timeline: "border-amber-500",
   },
   "In-Progress": {
-    badge: "border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80",
+    badge: "bg-secondary text-secondary-foreground border-border",
     icon: <Loader2 className="h-3.5 w-3.5 animate-spin" />,
-    timeline: "border-slate-400",
   },
   Resolved: {
-    badge: "border-transparent bg-green-600 text-white hover:bg-green-600/80",
+    badge: "bg-chart-4/10 text-chart-4 border-chart-4/20",
     icon: <CheckCircle2 className="h-3.5 w-3.5" />,
-    timeline: "border-green-600",
   },
   Rejected: {
-    badge: "border-transparent bg-rose-600 text-white hover:bg-rose-600/80",
+    badge: "bg-destructive/10 text-destructive border-destructive/20",
     icon: <XCircle className="h-3.5 w-3.5" />,
-    timeline: "border-rose-600",
   },
+};
+
+const departmentIcons: Record<string, React.ElementType> = {
+    Water: Droplet,
+    Electricity: Zap,
+    Roads: Milestone,
+    Sanitation: Trash2,
+    "Health Department": HeartPulse,
+    "Education Department": Book,
+    "Transport Department": Bus,
+    "Revenue Department": Landmark,
+    "Public Works Department": Construction,
+    Other: Grip,
 };
 
 
@@ -291,12 +309,14 @@ export function CitizenComplaintsTable() {
                 {isLoading ? (
                   renderSkeleton()
                 ) : filteredComplaints.length > 0 ? (
-                  filteredComplaints.map((complaint) => (
+                  filteredComplaints.map((complaint) => {
+                    const DepartmentIcon = departmentIcons[complaint.category] || FileText;
+                    return (
                     <TableRow
                       key={complaint.id}
                       className={cn(
-                        "border-l-4 hover:bg-primary/5 transition-colors duration-200",
-                        statusStyles[complaint.status].timeline
+                        "border-l-4 transition-colors duration-200 hover:bg-muted/50",
+                        complaint.priority === 'High' ? "border-destructive" : "border-transparent"
                       )}
                     >
                       <TableCell className="font-semibold text-primary">
@@ -306,7 +326,12 @@ export function CitizenComplaintsTable() {
                         </div>
                       </TableCell>
                       <TableCell className="font-medium">{complaint.title}</TableCell>
-                      <TableCell className="font-medium text-foreground/80">{complaint.category}</TableCell>
+                      <TableCell>
+                         <div className="flex items-center gap-2 font-medium text-foreground/80">
+                           <DepartmentIcon className="h-4 w-4 text-muted-foreground" />
+                           <span>{complaint.category}</span>
+                         </div>
+                      </TableCell>
                       <TableCell>
                         <Badge className={cn(statusStyles[complaint.status].badge, "gap-1.5 pl-2 pr-3")}>
                           {statusStyles[complaint.status].icon}
@@ -357,7 +382,7 @@ export function CitizenComplaintsTable() {
                         </DropdownMenu>
                       </TableCell>
                     </TableRow>
-                  ))
+                  )})
                 ) : (
                   <TableRow>
                     <TableCell colSpan={8} className="h-48 text-center">
