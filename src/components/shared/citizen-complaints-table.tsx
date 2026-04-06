@@ -3,7 +3,7 @@
 
 import React, { useEffect, useState, useMemo } from "react";
 import { onAuthStateChanged, User } from "firebase/auth";
-import { collection, query, where, onSnapshot, orderBy, Timestamp } from "firebase/firestore";
+import { collection, query, where, onSnapshot, Timestamp } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase/client";
 import { format } from "date-fns";
 
@@ -92,13 +92,23 @@ export function CitizenComplaintsTable() {
 
     setIsLoading(true);
     const complaintsRef = collection(db, "complaints");
-    const q = query(complaintsRef, where("userId", "==", user.uid), orderBy("createdAt", "desc"));
+    // Query without server-side ordering to avoid needing a composite index
+    const q = query(complaintsRef, where("userId", "==", user.uid));
 
     const unsubscribeSnap = onSnapshot(q, (snapshot) => {
       const userComplaints = snapshot.docs.map((doc) => ({
         id: doc.id,
         ...doc.data(),
       } as Complaint));
+
+      // Sort complaints on the client-side by creation date (newest first)
+      userComplaints.sort((a, b) => {
+        if (a.createdAt && b.createdAt) {
+          return b.createdAt.toMillis() - a.createdAt.toMillis();
+        }
+        return 0;
+      });
+
       setComplaints(userComplaints);
       setIsLoading(false);
     }, (error) => {
