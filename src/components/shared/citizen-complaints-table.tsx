@@ -4,7 +4,7 @@
 import React, { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
 import { onAuthStateChanged, User } from "firebase/auth";
-import { collection, query, where, onSnapshot, Timestamp } from "firebase/firestore";
+import { collection, query, where, onSnapshot, Timestamp, doc, deleteDoc } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase/client";
 import { format, parseISO } from "date-fns";
 import { cn } from "@/lib/utils";
@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   DropdownMenu,
@@ -25,6 +25,18 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { useToast } from "@/hooks/use-toast";
+
 
 // Icons
 import { 
@@ -85,6 +97,11 @@ export function CitizenComplaintsTable() {
   const [statusFilter, setStatusFilter] = useState<string>("All");
   const [user, setUser] = useState<User | null>(null);
 
+  const [showWithdrawAlert, setShowWithdrawAlert] = useState(false);
+  const [complaintToWithdraw, setComplaintToWithdraw] = useState<Complaint | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const { toast } = useToast();
+
   useEffect(() => {
     const unsubscribeAuth = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
@@ -127,6 +144,30 @@ export function CitizenComplaintsTable() {
     return () => unsubscribeSnap();
   }, [user]);
 
+  const handleWithdrawConfirm = async () => {
+    if (!complaintToWithdraw) return;
+
+    setIsDeleting(true);
+    try {
+        await deleteDoc(doc(db, "complaints", complaintToWithdraw.id));
+        toast({
+            title: "Complaint Withdrawn",
+            description: `Complaint #${complaintToWithdraw.applicationNumber} has been successfully withdrawn.`,
+        });
+    } catch (error) {
+        console.error("Error withdrawing complaint:", error);
+        toast({
+            variant: "destructive",
+            title: "Withdrawal Failed",
+            description: "An error occurred while withdrawing the complaint. Please try again.",
+        });
+    } finally {
+        setIsDeleting(false);
+        setShowWithdrawAlert(false);
+        setComplaintToWithdraw(null);
+    }
+  };
+
   const filteredComplaints = useMemo(() => {
     return complaints
       .filter((complaint) => {
@@ -168,165 +209,196 @@ export function CitizenComplaintsTable() {
   );
 
   return (
-    <Card className="shadow-lg border-primary/10 hover:shadow-xl transition-shadow duration-300">
-      <CardHeader className="border-b border-primary/5">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center sm:justify-between gap-4">
-            <div>
-                <CardTitle>My Grievances</CardTitle>
-                <CardDescription>A real-time list of all grievances you have lodged.</CardDescription>
-            </div>
-            <div className="flex items-center gap-2 w-full sm:w-auto">
-              <div className="relative w-full sm:max-w-xs">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  placeholder="Search by ID or Title..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-10 bg-background"
-                />
+    <>
+      <Card className="shadow-lg border-primary/10 hover:shadow-xl transition-shadow duration-300">
+        <CardHeader className="border-b border-primary/5">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center sm:justify-between gap-4">
+              <div>
+                  <CardTitle>My Grievances</CardTitle>
+                  <CardDescription>A real-time list of all grievances you have lodged.</CardDescription>
               </div>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="outline" className="ml-auto">
-                    <ListFilter className="mr-2 h-4 w-4" />
-                    Filter
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuLabel>Filter by Status</DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuCheckboxItem
-                    checked={statusFilter === "All"}
-                    onCheckedChange={() => setStatusFilter("All")}
-                  >
-                    All
-                  </DropdownMenuCheckboxItem>
-                  <DropdownMenuCheckboxItem
-                    checked={statusFilter === "Pending"}
-                    onCheckedChange={() => setStatusFilter("Pending")}
-                  >
-                    Pending
-                  </DropdownMenuCheckboxItem>
-                  <DropdownMenuCheckboxItem
-                    checked={statusFilter === "In-Progress"}
-                    onCheckedChange={() => setStatusFilter("In-Progress")}
-                  >
-                    In-Progress
-                  </DropdownMenuCheckboxItem>
-                  <DropdownMenuCheckboxItem
-                    checked={statusFilter === "Resolved"}
-                    onCheckedChange={() => setStatusFilter("Resolved")}
-                  >
-                    Resolved
-                  </DropdownMenuCheckboxItem>
-                  <DropdownMenuCheckboxItem
-                    checked={statusFilter === "Rejected"}
-                    onCheckedChange={() => setStatusFilter("Rejected")}
-                  >
-                    Rejected
-                  </DropdownMenuCheckboxItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-        </div>
-      </CardHeader>
-      <CardContent className="p-0">
-        <div className="relative max-h-[60vh] overflow-auto">
-          <Table>
-            <TableHeader className="sticky top-0 z-10 bg-muted/95 backdrop-blur supports-[backdrop-filter]:bg-muted/60">
-              <TableRow>
-                <TableHead className="w-[180px]">Complaint No.</TableHead>
-                <TableHead className="min-w-[200px]">Title</TableHead>
-                <TableHead>Department</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Submission Date</TableHead>
-                <TableHead>Last Updated</TableHead>
-                <TableHead>Deadline</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {isLoading ? (
-                renderSkeleton()
-              ) : filteredComplaints.length > 0 ? (
-                filteredComplaints.map((complaint) => (
-                  <TableRow
-                    key={complaint.id}
-                    className={cn(
-                      "border-l-4 hover:bg-primary/5 transition-colors duration-200",
-                      statusStyles[complaint.status].timeline
-                    )}
-                  >
-                    <TableCell className="font-semibold text-primary">
-                      <div className="flex items-center gap-2">
-                        {complaint.priority === 'High' && <AlertTriangle className="h-4 w-4 text-destructive" title="High Priority" />}
-                        <span>{complaint.applicationNumber}</span>
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <div className="relative w-full sm:max-w-xs">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    placeholder="Search by ID or Title..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="pl-10 bg-background"
+                  />
+                </div>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline" className="ml-auto">
+                      <ListFilter className="mr-2 h-4 w-4" />
+                      Filter
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuLabel>Filter by Status</DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuCheckboxItem
+                      checked={statusFilter === "All"}
+                      onCheckedChange={() => setStatusFilter("All")}
+                    >
+                      All
+                    </DropdownMenuCheckboxItem>
+                    <DropdownMenuCheckboxItem
+                      checked={statusFilter === "Pending"}
+                      onCheckedChange={() => setStatusFilter("Pending")}
+                    >
+                      Pending
+                    </DropdownMenuCheckboxItem>
+                    <DropdownMenuCheckboxItem
+                      checked={statusFilter === "In-Progress"}
+                      onCheckedChange={() => setStatusFilter("In-Progress")}
+                    >
+                      In-Progress
+                    </DropdownMenuCheckboxItem>
+                    <DropdownMenuCheckboxItem
+                      checked={statusFilter === "Resolved"}
+                      onCheckedChange={() => setStatusFilter("Resolved")}
+                    >
+                      Resolved
+                    </DropdownMenuCheckboxItem>
+                    <DropdownMenuCheckboxItem
+                      checked={statusFilter === "Rejected"}
+                      onCheckedChange={() => setStatusFilter("Rejected")}
+                    >
+                      Rejected
+                    </DropdownMenuCheckboxItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+          </div>
+        </CardHeader>
+        <CardContent className="p-0">
+          <div className="relative max-h-[60vh] overflow-auto">
+            <Table>
+              <TableHeader className="sticky top-0 z-10 bg-muted/95 backdrop-blur supports-[backdrop-filter]:bg-muted/60">
+                <TableRow>
+                  <TableHead className="w-[180px]">Complaint No.</TableHead>
+                  <TableHead className="min-w-[200px]">Title</TableHead>
+                  <TableHead>Department</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Submission Date</TableHead>
+                  <TableHead>Last Updated</TableHead>
+                  <TableHead>Deadline</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {isLoading ? (
+                  renderSkeleton()
+                ) : filteredComplaints.length > 0 ? (
+                  filteredComplaints.map((complaint) => (
+                    <TableRow
+                      key={complaint.id}
+                      className={cn(
+                        "border-l-4 hover:bg-primary/5 transition-colors duration-200",
+                        statusStyles[complaint.status].timeline
+                      )}
+                    >
+                      <TableCell className="font-semibold text-primary">
+                        <div className="flex items-center gap-2">
+                          {complaint.priority === 'High' && <AlertTriangle className="h-4 w-4 text-destructive" title="High Priority" />}
+                          <span>{complaint.applicationNumber}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="font-medium">{complaint.title}</TableCell>
+                      <TableCell className="font-medium text-foreground/80">{complaint.category}</TableCell>
+                      <TableCell>
+                        <Badge className={cn(statusStyles[complaint.status].badge, "gap-1.5 pl-2 pr-3")}>
+                          {statusStyles[complaint.status].icon}
+                          <span className="font-medium">{complaint.status}</span>
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">{formatDate(complaint.createdAt)}</TableCell>
+                      <TableCell className="text-muted-foreground">{formatDate(complaint.updatedAt)}</TableCell>
+                      <TableCell className="font-medium text-destructive">
+                        {complaint.deadline ? format(parseISO(complaint.deadline), "dd MMM, yyyy") : 'N/A'}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" className="h-8 w-8 p-0">
+                              <span className="sr-only">Open menu</span>
+                              <MoreHorizontal className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                            <DropdownMenuItem asChild>
+                              <Link href={`/grievance/view/${complaint.id}`}>
+                                  <FileText className="mr-2 h-4 w-4" />
+                                  <span>View Details</span>
+                              </Link>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem asChild disabled={complaint.status !== 'Pending'}>
+                              <Link href={`/grievance/edit/${complaint.id}`}>
+                                  <Edit className="mr-2 h-4 w-4" />
+                                  <span>Edit</span>
+                              </Link>
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                              className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+                              disabled={complaint.status !== 'Pending'}
+                              onSelect={(e) => {
+                                e.preventDefault();
+                                setComplaintToWithdraw(complaint);
+                                setShowWithdrawAlert(true);
+                              }}
+                            >
+                              <Trash2 className="mr-2 h-4 w-4" />
+                              <span>Withdraw</span>
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                ) : (
+                  <TableRow>
+                    <TableCell colSpan={8} className="h-48 text-center">
+                      <div className="flex flex-col items-center justify-center gap-4">
+                        <Inbox className="h-12 w-12 text-muted-foreground" />
+                        <div className="space-y-1">
+                          <h3 className="font-semibold">No complaints found.</h3>
+                          <p className="text-sm text-muted-foreground">
+                              {statusFilter === 'All' ? "You haven't lodged any grievances yet." : `No complaints with status "${statusFilter}".`}
+                          </p>
+                        </div>
                       </div>
-                    </TableCell>
-                    <TableCell className="font-medium">{complaint.title}</TableCell>
-                    <TableCell className="font-medium text-foreground/80">{complaint.category}</TableCell>
-                    <TableCell>
-                      <Badge className={cn(statusStyles[complaint.status].badge, "gap-1.5 pl-2 pr-3")}>
-                        {statusStyles[complaint.status].icon}
-                        <span className="font-medium">{complaint.status}</span>
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">{formatDate(complaint.createdAt)}</TableCell>
-                    <TableCell className="text-muted-foreground">{formatDate(complaint.updatedAt)}</TableCell>
-                    <TableCell className="font-medium text-destructive">
-                      {complaint.deadline ? format(parseISO(complaint.deadline), "dd MMM, yyyy") : 'N/A'}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" className="h-8 w-8 p-0">
-                            <span className="sr-only">Open menu</span>
-                            <MoreHorizontal className="h-4 w-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                          <DropdownMenuItem asChild>
-                            <Link href={`/grievance/view/${complaint.id}`}>
-                                <FileText className="mr-2 h-4 w-4" />
-                                <span>View Details</span>
-                            </Link>
-                          </DropdownMenuItem>
-                          <DropdownMenuItem asChild disabled={complaint.status !== 'Pending'}>
-                            <Link href={`/grievance/edit/${complaint.id}`}>
-                                <Edit className="mr-2 h-4 w-4" />
-                                <span>Edit</span>
-                            </Link>
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive">
-                            <Trash2 className="mr-2 h-4 w-4" />
-                            <span>Withdraw</span>
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
                     </TableCell>
                   </TableRow>
-                ))
-              ) : (
-                <TableRow>
-                  <TableCell colSpan={8} className="h-48 text-center">
-                    <div className="flex flex-col items-center justify-center gap-4">
-                      <Inbox className="h-12 w-12 text-muted-foreground" />
-                      <div className="space-y-1">
-                        <h3 className="font-semibold">No complaints found.</h3>
-                        <p className="text-sm text-muted-foreground">
-                            {statusFilter === 'All' ? "You haven't lodged any grievances yet." : `No complaints with status "${statusFilter}".`}
-                        </p>
-                      </div>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </div>
-      </CardContent>
-    </Card>
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
+      <AlertDialog open={showWithdrawAlert} onOpenChange={setShowWithdrawAlert}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure you want to withdraw this complaint?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete the complaint record for "{complaintToWithdraw?.title}". This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className={buttonVariants({ variant: "destructive" })}
+              onClick={handleWithdrawConfirm}
+              disabled={isDeleting}
+            >
+              {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Withdraw Complaint
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }

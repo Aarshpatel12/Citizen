@@ -23,8 +23,8 @@ service cloud.firestore {
       // User can update their own complaint only if its status is 'Pending'.
       allow update: if request.auth != null && resource.data.userId == request.auth.uid && resource.data.status == 'Pending';
       
-      // For now, users cannot delete complaints once filed.
-      allow delete: if false;
+      // User can withdraw (delete) their own complaint only if its status is 'Pending'.
+      allow delete: if request.auth != null && resource.data.userId == request.auth.uid && resource.data.status == 'Pending';
     }
   }
 }
