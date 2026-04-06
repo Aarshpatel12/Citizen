@@ -230,7 +230,7 @@ export default function CitizenDashboardPage() {
                                 tickMargin={8}
                                 tickFormatter={(value) => (departmentChartConfig[value as keyof typeof departmentChartConfig]?.label || value).substring(0, 10)}
                             />
-                            <YAxis tickLine={false} axisLine={false} />
+                            <YAxis tickLine={false} axisLine={false} allowDecimals={false} />
                             <ChartTooltip
                                 cursor={true}
                                 content={<ChartTooltipContent indicator="dot" />}
