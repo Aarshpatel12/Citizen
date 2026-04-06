@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState, useMemo, useRef } from "react";
@@ -26,7 +25,7 @@ import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { Separator } from "@/components/ui/separator";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 
 // Icons
@@ -474,7 +473,10 @@ export default function DepartmentDashboard() {
                   )}
               </div>
           </div>
-            <TabsContent value="list">
+        </Tabs>
+
+        <div className="mt-2">
+            {activeTab === 'list' && (
                 <Card>
                     <CardHeader>
                         <CardTitle>Assigned Grievances</CardTitle>
@@ -543,13 +545,13 @@ export default function DepartmentDashboard() {
                     </Table>
                     </CardContent>
                 </Card>
-            </TabsContent>
-             <TabsContent value="map">
+            )}
+            {activeTab === 'map' && (
                 <Card className="h-[70vh]">
-                  {activeTab === 'map' && <ComplaintMap complaints={filteredComplaints} />}
+                  <ComplaintMap complaints={filteredComplaints} />
                 </Card>
-            </TabsContent>
-        </Tabs>
+            )}
+        </div>
       </div>
 
        {/* Update Status Modal */}
@@ -690,5 +692,3 @@ export default function DepartmentDashboard() {
     </>
   );
 }
-
-    
