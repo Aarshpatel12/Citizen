@@ -11,7 +11,7 @@ import { formatDistanceToNow } from "date-fns";
 // UI Components
 import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Loader2, Users, Shield, FileText, CheckCircle, BarChart2, Rss, UserPlus, FilePlus, Trophy, Megaphone } from "lucide-react";
+import { Loader2, Users, Shield, FileText, CheckCircle, BarChart2, Rss, UserPlus, FilePlus, Trophy, Megaphone, TrendingUp, Download } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { CreateDeptAdminModal } from "@/components/shared/create-dept-admin-modal";
@@ -42,11 +42,19 @@ interface Complaint {
   id: string;
   applicationNumber: string;
   userName: string;
+  title: string;
+  description: string;
   category: string;
   status: "Pending" | "In-Progress" | "Resolved" | "Rejected" | "Re-assignment Requested";
   createdAt: Timestamp;
   updatedAt: Timestamp;
+  deadline?: string;
+  priority?: "High" | "Medium" | "Low";
+  severity?: "Critical" | "High" | "Medium" | "Low";
+  location?: string;
+  tags?: string[];
 }
+
 
 interface ActivityEvent {
     id: string;
@@ -105,14 +113,29 @@ export default function SuperAdminDashboard() {
     const totalUsers = allUsers.length;
     const deptAdmins = allUsers.filter(u => u.role === 'dept_admin').length;
     const totalComplaints = allComplaints.length;
-    const resolvedComplaints = allComplaints.filter(c => c.status === 'Resolved').length;
-    const resolutionRate = totalComplaints > 0 ? (resolvedComplaints / totalComplaints) * 100 : 0;
+    const resolvedComplaints = allComplaints.filter(c => c.status === 'Resolved');
+    const resolutionRate = totalComplaints > 0 ? (resolvedComplaints.length / totalComplaints) * 100 : 0;
+
+    const compliantResolved = resolvedComplaints.filter(c => {
+        if (!c.deadline || !c.updatedAt) return false;
+        try {
+            const deadlineDate = new Date(c.deadline);
+            deadlineDate.setHours(23, 59, 59, 999); // End of day for deadline
+            const resolvedDate = c.updatedAt.toDate();
+            return resolvedDate <= deadlineDate;
+        } catch(e) {
+            return false;
+        }
+    }).length;
+
+    const slaCompliance = resolvedComplaints.length > 0 ? (compliantResolved / resolvedComplaints.length) * 100 : 0;
 
     return {
         totalUsers,
         deptAdmins,
         totalComplaints,
-        resolutionRate: resolutionRate.toFixed(1)
+        resolutionRate: resolutionRate.toFixed(1),
+        slaCompliance: slaCompliance.toFixed(1),
     };
   }, [allUsers, allComplaints]);
   
@@ -228,6 +251,71 @@ export default function SuperAdminDashboard() {
     
     return validFeed.slice(0, 15);
   }, [allUsers, allComplaints]);
+
+
+  const handleDownloadReport = () => {
+    if (allComplaints.length === 0) {
+      toast({
+        variant: "destructive",
+        title: "No Data to Export",
+        description: "There are no complaints to include in the report.",
+      });
+      return;
+    }
+
+    const headers = [
+      "Application Number", "Title", "Category", "Status",
+      "Submitted By", "Submitted On", "Last Updated", "Deadline",
+      "Priority", "Severity", "Location", "Description", "Tags"
+    ];
+    
+    const escapeCsvField = (field: string | undefined | null) => {
+        if (field === null || field === undefined) return '';
+        const stringField = String(field);
+        if (stringField.includes(',') || stringField.includes('"') || stringField.includes('\n')) {
+            return `"${stringField.replace(/"/g, '""')}"`;
+        }
+        return stringField;
+    };
+
+    const rows = allComplaints.map(c => [
+      escapeCsvField(c.applicationNumber),
+      escapeCsvField(c.title),
+      escapeCsvField(c.category),
+      escapeCsvField(c.status),
+      escapeCsvField(c.userName),
+      c.createdAt ? c.createdAt.toDate().toISOString() : 'N/A',
+      c.updatedAt ? c.updatedAt.toDate().toISOString() : 'N/A',
+      escapeCsvField(c.deadline),
+      escapeCsvField(c.priority),
+      escapeCsvField(c.severity),
+      escapeCsvField(c.location),
+      escapeCsvField(c.description),
+      c.tags ? escapeCsvField(c.tags.join(';')) : 'N/A'
+    ].join(','));
+
+    const csvContent = [headers.join(','), ...rows].join('\n');
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement("a");
+    if (link.download !== undefined) {
+      const url = URL.createObjectURL(blob);
+      const date = new Date();
+      const fileName = `CivicConnect_Report_${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}.csv`;
+      link.setAttribute("href", url);
+      link.setAttribute("download", fileName);
+      link.style.visibility = 'hidden';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    }
+    
+    toast({
+        title: "Report Downloaded",
+        description: "The complaints report has been successfully generated.",
+    });
+  };
 
 
   const renderActivity = (event: ActivityEvent) => {
@@ -425,6 +513,32 @@ export default function SuperAdminDashboard() {
                     )}
                 </CardContent>
             </Card>
+
+            <Card>
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                        <TrendingUp className="h-5 w-5 text-muted-foreground" />
+                        <span>Advanced Reporting</span>
+                    </CardTitle>
+                    <CardDescription>Key performance indicators and data exports.</CardDescription>
+                </CardHeader>
+                <CardContent className="grid gap-6 sm:grid-cols-2">
+                    <div className="flex flex-col justify-between rounded-lg border p-4">
+                        <div>
+                            <p className="text-sm font-medium text-muted-foreground">SLA Compliance</p>
+                            <p className="text-xs text-muted-foreground">Resolved within deadline</p>
+                        </div>
+                        <p className="text-4xl font-bold">{loadingData ? <Loader2 className="h-8 w-8 animate-spin" /> : `${dashboardStats.slaCompliance}%`}</p>
+                    </div>
+                    <div className="flex flex-col items-center justify-center gap-4 rounded-lg border p-4">
+                        <p className="text-sm text-center text-muted-foreground">Download a full report of all grievances for offline analysis.</p>
+                        <Button onClick={handleDownloadReport} className="w-full">
+                            <Download className="mr-2 h-4 w-4" />
+                            Download Report
+                        </Button>
+                    </div>
+                </CardContent>
+            </Card>
         </div>
 
         {/* Right Sidebar Column */}
@@ -483,5 +597,3 @@ export default function SuperAdminDashboard() {
     </div>
   );
 }
-
-    
