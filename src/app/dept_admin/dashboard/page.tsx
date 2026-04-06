@@ -264,7 +264,7 @@ export default function DepartmentDashboard() {
                                     </DropdownMenuTrigger>
                                     <DropdownMenuContent align="end">
                                         <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                                        <DropdownMenuItem onClick={() => router.push(`/grievance/view/${c.id}`)}>View Details</DropdownMenuItem>
+                                        <DropdownMenuItem onClick={() => router.push(`/dept_admin/complaints/view/${c.id}`)}>View Details</DropdownMenuItem>
                                         <DropdownMenuItem onClick={() => handleUpdateStatusClick(c)}>Update Status</DropdownMenuItem>
                                     </DropdownMenuContent>
                                 </DropdownMenu>

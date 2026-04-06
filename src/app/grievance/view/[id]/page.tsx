@@ -82,21 +82,34 @@ export default function ViewGrievancePage() {
     if (!firebaseUser || !complaintId) return;
 
     const complaintRef = doc(db, "complaints", complaintId);
-    getDoc(complaintRef).then((docSnap) => {
-      if (docSnap.exists()) {
-        const complaintData = { id: docSnap.id, ...docSnap.data() } as Complaint;
-        if (complaintData.userId !== firebaseUser.uid) {
+    const userRef = doc(db, "users", firebaseUser.uid);
+
+    Promise.all([getDoc(complaintRef), getDoc(userRef)]).then(([complaintSnap, userSnap]) => {
+      if (complaintSnap.exists()) {
+        const complaintData = { id: complaintSnap.id, ...complaintSnap.data() } as Complaint;
+        
+        let userRole = 'guest';
+        if (userSnap.exists()) {
+            userRole = userSnap.data().role;
+        }
+
+        // Authorization check
+        const isOwner = complaintData.userId === firebaseUser.uid;
+        const isSuperAdmin = userRole === 'super_admin';
+
+        if (!isOwner && !isSuperAdmin) {
           setPageState("forbidden");
           toast({ variant: "destructive", title: "Access Denied", description: "You are not authorized to view this complaint." });
           return;
         }
+
         setComplaint(complaintData);
         setPageState("ready");
       } else {
         setPageState("not-found");
       }
     }).catch(error => {
-        console.error("Error fetching complaint:", error);
+        console.error("Error fetching details:", error);
         setPageState("not-found");
         toast({ variant: "destructive", title: "Error", description: "Could not fetch complaint details." });
     });
