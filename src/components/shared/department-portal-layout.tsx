@@ -280,7 +280,7 @@ export default function DepartmentPortalLayout({ children }: { children: React.R
                      <Tooltip>
                         <TooltipTrigger asChild>
                              <Button asChild variant="ghost" size="icon" className="relative rounded-full text-white hover:bg-white/20">
-                                <Link href="/dept_admin/chat">
+                                <Link href={pathname === "/dept_admin/chat" ? "/dept_admin/dashboard" : "/dept_admin/chat"}>
                                     <MessageSquare className="h-5 w-5" />
                                 </Link>
                             </Button>
@@ -326,5 +326,7 @@ export default function DepartmentPortalLayout({ children }: { children: React.R
     </AppPortalContext.Provider>
   );
 }
+
+    
 
     
