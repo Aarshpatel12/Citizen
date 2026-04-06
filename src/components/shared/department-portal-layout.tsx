@@ -74,10 +74,6 @@ export default function DepartmentPortalLayout({ children }: { children: React.R
     if (!authInitialized) return;
 
     if (firebaseUser) {
-      if (userProfile) {
-        setProfileStatus("loaded");
-        return;
-      }
       setProfileStatus("loading");
       getDoc(doc(db, "users", firebaseUser.uid))
         .then((docSnap) => {
@@ -105,7 +101,7 @@ export default function DepartmentPortalLayout({ children }: { children: React.R
     } else {
       router.replace("/login");
     }
-  }, [authInitialized, firebaseUser, router, toast, userProfile]);
+  }, [authInitialized, firebaseUser, router, toast]);
 
   const getPageTitle = () => {
     if (pathname === "/department/dashboard") return `${userProfile?.assignedDepartment || ''} Dept. Dashboard`;

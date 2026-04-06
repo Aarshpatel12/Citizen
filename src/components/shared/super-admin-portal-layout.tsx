@@ -79,10 +79,6 @@ export default function SuperAdminPortalLayout({ children }: { children: React.R
     if (!authInitialized) return;
 
     if (firebaseUser) {
-      if (userProfile) { // Already loaded
-        setProfileStatus("loaded");
-        return;
-      }
       setProfileStatus("loading");
       getDoc(doc(db, "users", firebaseUser.uid))
         .then((docSnap) => {
@@ -111,7 +107,7 @@ export default function SuperAdminPortalLayout({ children }: { children: React.R
     } else {
       router.replace("/login");
     }
-  }, [authInitialized, firebaseUser, router, toast, userProfile]);
+  }, [authInitialized, firebaseUser, router, toast]);
   
 
   const getPageTitle = () => {

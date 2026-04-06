@@ -80,10 +80,6 @@ export default function CitizenPortalLayout({ children }: { children: React.Reac
     if (!authInitialized) return;
 
     if (firebaseUser) {
-      if (userProfile) { // Already loaded
-        setProfileStatus("loaded");
-        return;
-      }
       setProfileStatus("loading");
       getDoc(doc(db, "users", firebaseUser.uid))
         .then((docSnap) => {
@@ -111,7 +107,7 @@ export default function CitizenPortalLayout({ children }: { children: React.Reac
     } else {
       router.replace("/login");
     }
-  }, [authInitialized, firebaseUser, router, toast, userProfile]);
+  }, [authInitialized, firebaseUser, router, toast]);
 
   const getGreeting = () => {
     const currentHour = new Date().getHours();
