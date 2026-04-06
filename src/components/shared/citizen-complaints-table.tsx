@@ -60,7 +60,8 @@ import {
   Bus,
   Landmark,
   Construction,
-  Grip
+  Grip,
+  FileQuestion,
 } from "lucide-react";
 
 interface Complaint {
@@ -68,7 +69,7 @@ interface Complaint {
   applicationNumber: string;
   title: string;
   category: string;
-  status: "Pending" | "In-Progress" | "Resolved" | "Rejected";
+  status: "Pending" | "In-Progress" | "Resolved" | "Rejected" | "Re-assignment Requested";
   createdAt: Timestamp;
   updatedAt: Timestamp;
   priority?: "High" | "Medium" | "Low";
@@ -91,6 +92,10 @@ const statusStyles: Record<Complaint["status"], { badge: string; icon: React.Rea
   Rejected: {
     badge: "bg-destructive/10 text-destructive border-destructive/20",
     icon: <XCircle className="h-3.5 w-3.5" />,
+  },
+  "Re-assignment Requested": {
+    badge: "bg-purple-100 text-purple-800 border-purple-200",
+    icon: <FileQuestion className="h-3.5 w-3.5" />,
   },
 };
 
@@ -284,6 +289,12 @@ export function CitizenComplaintsTable() {
                       onCheckedChange={() => setStatusFilter("Rejected")}
                     >
                       Rejected
+                    </DropdownMenuCheckboxItem>
+                     <DropdownMenuCheckboxItem
+                      checked={statusFilter === "Re-assignment Requested"}
+                      onCheckedChange={() => setStatusFilter("Re-assignment Requested")}
+                    >
+                      Re-assignment
                     </DropdownMenuCheckboxItem>
                   </DropdownMenuContent>
                 </DropdownMenu>

@@ -12,7 +12,7 @@ import { useAppPortal } from "@/contexts/AppPortalContext";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Loader2, ArrowLeft, Ban, ShieldAlert, FileText, CalendarDays, Tags, MapPin, Camera, Video, AlertTriangle, User, MessageSquare } from "lucide-react";
+import { Loader2, ArrowLeft, Ban, ShieldAlert, FileText, CalendarDays, Tags, MapPin, Camera, Video, AlertTriangle, User, MessageSquare, CheckCircle2, Shuffle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
@@ -24,7 +24,7 @@ interface Complaint {
     title: string;
     description: string;
     category: string;
-    status: "Pending" | "In-Progress" | "Resolved" | "Rejected";
+    status: "Pending" | "In-Progress" | "Resolved" | "Rejected" | "Re-assignment Requested";
     location: string;
     userId: string;
     userName: string;
@@ -39,6 +39,9 @@ interface Complaint {
     departmentRemarks?: string;
     resolutionSummary?: string;
     resolutionPhotoURL?: string;
+    reassignmentReason?: string;
+    suggestedDepartment?: string;
+    reassignmentRemarks?: string;
 }
 
 const statusStyles: Record<Complaint["status"], string> = {
@@ -46,6 +49,7 @@ const statusStyles: Record<Complaint["status"], string> = {
   "In-Progress": "bg-secondary text-secondary-foreground",
   Resolved: "bg-green-600 text-white",
   Rejected: "bg-rose-600 text-white",
+  "Re-assignment Requested": "bg-purple-500 text-white",
 };
 
 const priorityStyles: Record<Complaint["priority"], string> = {
@@ -195,6 +199,17 @@ export default function ViewDepartmentGrievancePage() {
             <CardContent className="space-y-6">
                 <Separator />
 
+                {complaint.status === 'Re-assignment Requested' && (
+                    <div className="space-y-4">
+                        <h3 className="font-semibold text-lg text-purple-700 flex items-center gap-2"><Shuffle className="h-5 w-5"/> Re-assignment Request Details</h3>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 rounded-md border bg-purple-50/50 p-4">
+                           <p><span className="font-medium text-foreground">Reason:</span> {complaint.reassignmentReason}</p>
+                           <p><span className="font-medium text-foreground">Suggested Dept:</span> {complaint.suggestedDepartment}</p>
+                           {complaint.reassignmentRemarks && <p className="md:col-span-2"><span className="font-medium text-foreground">Remarks:</span> {complaint.reassignmentRemarks}</p>}
+                        </div>
+                    </div>
+                )}
+                
                 {/* Triage Info */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div className="flex items-center gap-3 rounded-lg border p-3 bg-card">
@@ -271,7 +286,7 @@ export default function ViewDepartmentGrievancePage() {
                 {complaint.status === 'Resolved' && (complaint.resolutionSummary || complaint.resolutionPhotoURL) && (
                     <div className="space-y-4 pt-4">
                         <Separator />
-                        <h3 className="font-semibold text-lg text-green-700">Proof of Resolution</h3>
+                        <h3 className="font-semibold text-lg text-green-700 flex items-center gap-2"><CheckCircle2 className="h-5 w-5"/> Proof of Resolution</h3>
                         {complaint.resolutionSummary && (
                         <div className="space-y-2">
                             <h4 className="font-medium flex items-center gap-2"><FileText className="h-4 w-4"/> Resolution Summary</h4>

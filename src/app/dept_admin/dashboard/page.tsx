@@ -26,7 +26,7 @@ import { Separator } from "@/components/ui/separator";
 
 
 // Icons
-import { Loader2, FileText, CheckCircle, Clock, MoreHorizontal, AlertTriangle, ServerCrash, Search, ListFilter, Calendar as CalendarIcon, X, Upload, Trash2 } from "lucide-react";
+import { Loader2, FileText, CheckCircle, Clock, MoreHorizontal, AlertTriangle, ServerCrash, Search, ListFilter, Calendar as CalendarIcon, X, Upload, Trash2, ArrowRightLeft, FileWarning } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 
 // App Context
@@ -40,7 +40,7 @@ interface Complaint {
   title: string;
   userName: string;
   category: string;
-  status: "Pending" | "In-Progress" | "Resolved" | "Rejected";
+  status: "Pending" | "In-Progress" | "Resolved" | "Rejected" | "Re-assignment Requested";
   createdAt: Timestamp;
   priority?: "High" | "Medium" | "Low";
   deadline?: string;
@@ -48,6 +48,9 @@ interface Complaint {
   location?: string;
   resolutionSummary?: string;
   resolutionPhotoURL?: string;
+  reassignmentReason?: string;
+  suggestedDepartment?: string;
+  reassignmentRemarks?: string;
 }
 
 const statusStyles: Record<Complaint["status"], string> = {
@@ -55,7 +58,14 @@ const statusStyles: Record<Complaint["status"], string> = {
     "In-Progress": "bg-blue-100 text-blue-800 border-blue-200",
     Resolved: "bg-green-100 text-green-800 border-green-200",
     Rejected: "bg-red-100 text-red-800 border-red-200",
+    "Re-assignment Requested": "bg-purple-100 text-purple-800 border-purple-200",
 };
+
+const grievanceCategories = [
+  "Water", "Electricity", "Roads", "Sanitation", "Health Department",
+  "Education Department", "Transport Department", "Revenue Department",
+  "Public Works Department", "Other"
+];
 
 export default function DepartmentDashboard() {
   const router = useRouter();
@@ -73,6 +83,12 @@ export default function DepartmentDashboard() {
   const [resolutionPhoto, setResolutionPhoto] = useState<string | null>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
 
+  const [isReassignModalOpen, setIsReassignModalOpen] = useState(false);
+  const [complaintToReassign, setComplaintToReassign] = useState<Complaint | null>(null);
+  const [reassignReason, setReassignReason] = useState("");
+  const [reassignSuggestedDept, setReassignSuggestedDept] = useState("");
+  const [reassignRemarks, setReassignRemarks] = useState("");
+  
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Filter states
@@ -82,21 +98,10 @@ export default function DepartmentDashboard() {
   const [dateFilter, setDateFilter] = useState<Date | undefined>();
 
 
-  useEffect(() => {
-    // Wait until profile is fully loaded or has failed
-    if (profileStatus === 'loading') {
-      setPageState('loading');
-      return;
-    }
-
-    // If profile failed to load or user has no assigned department, show an error state.
-    if (profileStatus !== 'loaded' || !userProfile?.assignedDepartment) {
-      setPageState('error');
-      // No need for a toast here, the UI will show an error card.
-      return;
-    }
-
-    const fetchComplaints = async () => {
+  const fetchComplaints = async () => {
+      if (profileStatus !== 'loaded' || !userProfile?.assignedDepartment) {
+          return;
+      }
       setPageState('loading');
       try {
         const complaintsQuery = query(
@@ -125,6 +130,17 @@ export default function DepartmentDashboard() {
       }
     };
 
+  useEffect(() => {
+    if (profileStatus === 'loading') {
+      setPageState('loading');
+      return;
+    }
+
+    if (profileStatus !== 'loaded' || !userProfile?.assignedDepartment) {
+      setPageState('error');
+      return;
+    }
+    
     fetchComplaints();
   }, [userProfile, profileStatus, toast]);
 
@@ -133,7 +149,8 @@ export default function DepartmentDashboard() {
     const pending = complaints.filter(c => c.status === 'Pending').length;
     const inProgress = complaints.filter(c => c.status === 'In-Progress').length;
     const resolved = complaints.filter(c => c.status === 'Resolved').length;
-    return { total, pending, inProgress, resolved };
+    const reassignmentRequested = complaints.filter(c => c.status === 'Re-assignment Requested').length;
+    return { total, pending, inProgress, resolved, reassignmentRequested };
   }, [complaints]);
 
   const filteredComplaints = useMemo(() => {
@@ -173,6 +190,14 @@ export default function DepartmentDashboard() {
     setResolutionSummary('');
     setResolutionPhoto(null);
     setIsUpdateModalOpen(true);
+  };
+
+  const handleReassignClick = (complaint: Complaint) => {
+    setComplaintToReassign(complaint);
+    setReassignReason("");
+    setReassignSuggestedDept("");
+    setReassignRemarks("");
+    setIsReassignModalOpen(true);
   };
 
   const handlePhotoFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -226,13 +251,7 @@ export default function DepartmentDashboard() {
         await updateDoc(complaintRef, dataToUpdate);
         toast({ title: "Status Updated", description: `Complaint #${selectedComplaint.applicationNumber} is now '${newStatus}'.` });
         
-        // Refetch data after update
-        if (userProfile?.assignedDepartment) {
-             const complaintsQuery = query(collection(db, "complaints"), where("category", "==", userProfile.assignedDepartment));
-             const snapshot = await getDocs(complaintsQuery);
-             const deptComplaints = snapshot.docs.map(doc => ({id: doc.id, ...doc.data() } as Complaint)).sort((a,b) => b.createdAt.toMillis() - a.createdAt.toMillis());
-             setComplaints(deptComplaints);
-        }
+        fetchComplaints();
 
     } catch(error) {
         console.error("Failed to update status: ", error);
@@ -241,6 +260,39 @@ export default function DepartmentDashboard() {
         setIsSubmitting(false);
         setIsUpdateModalOpen(false);
         setSelectedComplaint(null);
+    }
+  };
+
+  const handleReassignSubmit = async () => {
+    if (!complaintToReassign || !reassignReason || !reassignSuggestedDept) {
+        toast({
+            variant: 'destructive',
+            title: 'Missing Information',
+            description: 'Please provide a reason and suggest a new department.',
+        });
+        return;
+    }
+
+    setIsSubmitting(true);
+    try {
+        const complaintRef = doc(db, "complaints", complaintToReassign.id);
+        await updateDoc(complaintRef, {
+            status: "Re-assignment Requested",
+            reassignmentReason: reassignReason,
+            suggestedDepartment: reassignSuggestedDept,
+            reassignmentRemarks: reassignRemarks,
+            updatedAt: serverTimestamp(),
+        });
+
+        toast({ title: "Re-assignment Requested", description: `Complaint #${complaintToReassign.applicationNumber} has been sent for re-assignment.` });
+        fetchComplaints();
+
+    } catch (error) {
+        console.error("Failed to request re-assignment:", error);
+        toast({ variant: 'destructive', title: 'Request Failed', description: 'Could not submit the re-assignment request.' });
+    } finally {
+        setIsSubmitting(false);
+        setIsReassignModalOpen(false);
     }
   };
 
@@ -282,7 +334,7 @@ export default function DepartmentDashboard() {
     <>
       <div className="mx-auto grid w-full max-w-7xl gap-6">
         {/* Stats */}
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
             <Card
                 onClick={() => setStatusFilter("All")}
                 className={cn(
@@ -343,6 +395,21 @@ export default function DepartmentDashboard() {
                 <div className="text-2xl font-bold">{dashboardStats.resolved}</div>
                 </CardContent>
             </Card>
+            <Card
+                onClick={() => setStatusFilter("Re-assignment Requested")}
+                className={cn(
+                    "cursor-pointer transition-colors hover:bg-muted/50",
+                    statusFilter === "Re-assignment Requested" && "bg-muted ring-2 ring-primary"
+                )}
+            >
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Re-assignment</CardTitle>
+                <FileWarning className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                <div className="text-2xl font-bold">{dashboardStats.reassignmentRequested}</div>
+                </CardContent>
+            </Card>
         </div>
 
         {/* Complaints Table */}
@@ -393,6 +460,7 @@ export default function DepartmentDashboard() {
                                 <DropdownMenuRadioItem value="In-Progress">In-Progress</DropdownMenuRadioItem>
                                 <DropdownMenuRadioItem value="Resolved">Resolved</DropdownMenuRadioItem>
                                 <DropdownMenuRadioItem value="Rejected">Rejected</DropdownMenuRadioItem>
+                                <DropdownMenuRadioItem value="Re-assignment Requested">Re-assignment</DropdownMenuRadioItem>
                             </DropdownMenuRadioGroup>
                             <DropdownMenuSeparator />
                             <DropdownMenuLabel>Priority</DropdownMenuLabel>
@@ -450,6 +518,15 @@ export default function DepartmentDashboard() {
                                         <DropdownMenuLabel>Actions</DropdownMenuLabel>
                                         <DropdownMenuItem onClick={() => router.push(`/dept_admin/complaints/view/${c.id}`)}>View Details</DropdownMenuItem>
                                         <DropdownMenuItem onClick={() => handleUpdateStatusClick(c)}>Update Status</DropdownMenuItem>
+                                        <DropdownMenuSeparator />
+                                        <DropdownMenuItem 
+                                            onClick={() => handleReassignClick(c)}
+                                            disabled={c.status !== 'Pending'}
+                                            className="text-amber-600 focus:bg-amber-100 focus:text-amber-700"
+                                        >
+                                            <ArrowRightLeft className="mr-2 h-4 w-4" />
+                                            Not My Department
+                                        </DropdownMenuItem>
                                     </DropdownMenuContent>
                                 </DropdownMenu>
                             </TableCell>
@@ -548,6 +625,57 @@ export default function DepartmentDashboard() {
                     <Button onClick={handleUpdateSubmit} disabled={isSubmitting}>
                     {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     Save Changes
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+        
+       {/* Re-assignment Modal */}
+        <Dialog open={isReassignModalOpen} onOpenChange={setIsReassignModalOpen}>
+            <DialogContent className="sm:max-w-md">
+                <DialogHeader>
+                    <DialogTitle>Request Re-assignment</DialogTitle>
+                    <DialogDescription>
+                        Flag this complaint (#{complaintToReassign?.applicationNumber}) for re-assignment by a super admin.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="grid gap-6 py-4">
+                    <div className="space-y-2">
+                        <Label htmlFor="reassign-reason">Reason for Re-assignment</Label>
+                        <Select value={reassignReason} onValueChange={setReassignReason}>
+                            <SelectTrigger id="reassign-reason">
+                                <SelectValue placeholder="Select a reason" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="Wrongly Tagged">Wrongly Tagged</SelectItem>
+                                <SelectItem value="Inter-departmental Issue">Inter-departmental Issue</SelectItem>
+                                <SelectItem value="Other">Other</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+                     <div className="space-y-2">
+                        <Label htmlFor="reassign-suggested-dept">Suggested Department</Label>
+                        <Select value={reassignSuggestedDept} onValueChange={setReassignSuggestedDept}>
+                            <SelectTrigger id="reassign-suggested-dept">
+                                <SelectValue placeholder="Suggest correct department" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {grievanceCategories
+                                    .filter(d => d !== userProfile?.assignedDepartment)
+                                    .map(dep => <SelectItem key={dep} value={dep}>{dep}</SelectItem>)}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                     <div className="space-y-2">
+                        <Label htmlFor="reassign-remarks">Additional Remarks (Optional)</Label>
+                        <Textarea id="reassign-remarks" value={reassignRemarks} onChange={(e) => setReassignRemarks(e.target.value)} placeholder="Provide context for the super admin..."/>
+                    </div>
+                </div>
+                <DialogFooter>
+                    <Button variant="outline" onClick={() => setIsReassignModalOpen(false)}>Cancel</Button>
+                    <Button onClick={handleReassignSubmit} disabled={isSubmitting}>
+                    {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    Request Re-assignment
                     </Button>
                 </DialogFooter>
             </DialogContent>

@@ -12,7 +12,7 @@ import { format } from "date-fns";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Loader2, ArrowLeft, Ban, ShieldAlert, BadgeInfo, FileText, CalendarDays, Tags, MapPin, Camera, Video, AlertTriangle, MessageSquare } from "lucide-react";
+import { Loader2, ArrowLeft, Ban, ShieldAlert, BadgeInfo, FileText, CalendarDays, Tags, MapPin, Camera, Video, AlertTriangle, MessageSquare, Shuffle, CheckCircle2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
@@ -24,7 +24,7 @@ interface Complaint {
     title: string;
     description: string;
     category: string;
-    status: "Pending" | "In-Progress" | "Resolved" | "Rejected";
+    status: "Pending" | "In-Progress" | "Resolved" | "Rejected" | "Re-assignment Requested";
     location: string;
     userId: string;
     createdAt: Timestamp;
@@ -45,6 +45,7 @@ const statusStyles: Record<Complaint["status"], string> = {
   "In-Progress": "bg-secondary text-secondary-foreground",
   Resolved: "bg-green-600 text-white",
   Rejected: "bg-rose-600 text-white",
+  "Re-assignment Requested": "bg-purple-500 text-white",
 };
 
 const priorityStyles: Record<Complaint["priority"], string> = {
@@ -205,6 +206,16 @@ export default function ViewGrievancePage() {
             <CardContent className="space-y-6">
                 <Separator />
 
+                {complaint.status === 'Re-assignment Requested' && (
+                    <Alert variant="default" className="bg-purple-50 border-purple-200 text-purple-800">
+                        <Shuffle className="h-4 w-4 !text-purple-800" />
+                        <AlertTitle>Re-assignment In Progress</AlertTitle>
+                        <AlertDescription>
+                            This complaint has been flagged for re-assignment to a different department to ensure it is handled correctly. This may take some additional time.
+                        </AlertDescription>
+                    </Alert>
+                )}
+
                 {/* Triage Info */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div className="flex items-center gap-3 rounded-lg border p-3 bg-card">
@@ -237,7 +248,7 @@ export default function ViewGrievancePage() {
                 </div>
 
                 {/* Department Response */}
-                {complaint.status !== 'Pending' && (
+                {complaint.status !== 'Pending' && complaint.status !== 'Re-assignment Requested' && (
                     <div className="space-y-4 pt-4">
                         <Separator />
                         <h3 className="font-semibold text-lg text-primary">Department Response</h3>

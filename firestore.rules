@@ -47,10 +47,22 @@ service cloud.firestore {
       // The user who created it, the assigned dept staff, or a super admin can read it.
       allow read: if (request.auth != null && (resource.data.userId == request.auth.uid || isDeptStaff(resource.data.category))) || isSuperAdmin();
       
-      // User can update their own complaint only if its status is 'Pending'.
-      // Dept Staff can update a complaint if it is in their department.
-      allow update: if (request.auth != null && resource.data.userId == request.auth.uid && resource.data.status == 'Pending') || 
-                     isDeptStaff(resource.data.category);
+      function canDeptStaffUpdate() {
+        // Dept staff can only update if it's their department.
+        return isDeptStaff(resource.data.category) &&
+          // They cannot change ownership or the original category.
+          request.resource.data.userId == resource.data.userId &&
+          request.resource.data.category == resource.data.category &&
+          // They can only perform valid status transitions.
+          (
+            (resource.data.status == 'Pending' && request.resource.data.status in ['In-Progress', 'Rejected', 'Re-assignment Requested']) ||
+            (resource.data.status == 'In-Progress' && request.resource.data.status in ['Resolved', 'Rejected'])
+          );
+      }
+      
+      // A user can update their own complaint only if its status is 'Pending'.
+      // A Dept Staff can update a complaint based on defined rules.
+      allow update: if (request.auth != null && resource.data.userId == request.auth.uid && resource.data.status == 'Pending') || canDeptStaffUpdate();
       
       // User can withdraw (delete) their own complaint only if its status is 'Pending'. Dept admin cannot delete.
       allow delete: if request.auth != null && resource.data.userId == request.auth.uid && resource.data.status == 'Pending';
