@@ -17,6 +17,7 @@ import {
   endOfQuarter,
   subQuarters,
   parseISO,
+  differenceInHours,
 } from "date-fns";
 import { DateRange } from "react-day-picker";
 import { cn } from "@/lib/utils";
@@ -578,45 +579,61 @@ export default function AnalyticsPage() {
                     </TableRow>
                   ))
                 ) : filteredComplaints.length > 0 ? (
-                  filteredComplaints.map((c) => (
-                    <TableRow key={c.id}>
-                      <TableCell className="font-medium text-primary">{c.applicationNumber}</TableCell>
-                      <TableCell>{c.title}</TableCell>
-                      <TableCell>{c.category}</TableCell>
-                      <TableCell>
-                        <Badge variant={c.priority === 'High' ? 'destructive' : c.priority === 'Medium' ? 'secondary' : 'outline'}>
-                          {c.priority || 'N/A'}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <Badge className={cn(statusStyles[c.status], "font-medium")}>{c.status}</Badge>
-                      </TableCell>
-                      <TableCell>{c.userName}</TableCell>
-                      <TableCell>{format(c.createdAt.toDate(), "dd MMM, yyyy")}</TableCell>
-                      <TableCell className="text-destructive font-medium">{c.deadline ? format(parseISO(c.deadline), "dd MMM, yyyy") : 'N/A'}</TableCell>
-                       <TableCell className="text-right">
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" className="h-8 w-8 p-0">
-                              <span className="sr-only">Open menu</span>
-                              <MoreHorizontal className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                            <DropdownMenuItem onClick={() => router.push(`/grievance/view/${c.id}`)}>
-                                <FileText className="mr-2 h-4 w-4" />
-                                View Details
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => toast({ title: 'Reminder Sent!', description: `A reminder has been sent to the ${c.category} department.` })}>
-                                <BellRing className="mr-2 h-4 w-4" />
-                                Remind Department
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </TableCell>
-                    </TableRow>
-                  ))
+                  filteredComplaints.map((c) => {
+                    let isUrgent = false;
+                    if (c.priority === 'High' && c.status === 'Pending' && c.deadline) {
+                        try {
+                            const deadlineDate = parseISO(c.deadline);
+                            deadlineDate.setHours(23, 59, 59, 999);
+                            const now = new Date();
+                            const hoursUntilDeadline = differenceInHours(deadlineDate, now);
+                            if (hoursUntilDeadline >= 0 && hoursUntilDeadline <= 24) {
+                                isUrgent = true;
+                            }
+                        } catch(e) {
+                            // Invalid date format, ignore
+                        }
+                    }
+                    return (
+                        <TableRow key={c.id} className={cn(isUrgent && "bg-destructive/10")}>
+                          <TableCell className="font-medium text-primary">{c.applicationNumber}</TableCell>
+                          <TableCell>{c.title}</TableCell>
+                          <TableCell>{c.category}</TableCell>
+                          <TableCell>
+                            <Badge variant={c.priority === 'High' ? 'destructive' : c.priority === 'Medium' ? 'secondary' : 'outline'}>
+                              {c.priority || 'N/A'}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            <Badge className={cn(statusStyles[c.status], "font-medium")}>{c.status}</Badge>
+                          </TableCell>
+                          <TableCell>{c.userName}</TableCell>
+                          <TableCell>{format(c.createdAt.toDate(), "dd MMM, yyyy")}</TableCell>
+                          <TableCell className="text-destructive font-medium">{c.deadline ? format(parseISO(c.deadline), "dd MMM, yyyy") : 'N/A'}</TableCell>
+                           <TableCell className="text-right">
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button variant="ghost" className="h-8 w-8 p-0">
+                                  <span className="sr-only">Open menu</span>
+                                  <MoreHorizontal className="h-4 w-4" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                                <DropdownMenuItem onClick={() => router.push(`/grievance/view/${c.id}`)}>
+                                    <FileText className="mr-2 h-4 w-4" />
+                                    View Details
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => toast({ title: 'Reminder Sent!', description: `A reminder has been sent to the ${c.category} department.` })}>
+                                    <BellRing className="mr-2 h-4 w-4" />
+                                    Remind Department
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </TableCell>
+                        </TableRow>
+                    )
+                  })
                 ) : (
                   <TableRow>
                     <TableCell colSpan={9} className="h-24 text-center">
