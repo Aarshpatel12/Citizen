@@ -1,9 +1,8 @@
-
 "use client";
 
 import { useEffect, useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { collection, query, where, onSnapshot, Timestamp, updateDoc, serverTimestamp, doc } from "firebase/firestore";
+import { collection, query, where, Timestamp, updateDoc, serverTimestamp, doc, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
 import { format, parseISO } from "date-fns";
 import { cn } from "@/lib/utils";
@@ -20,7 +19,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 
 // Icons
-import { Loader2, FileText, CheckCircle, Clock, MoreHorizontal, AlertTriangle } from "lucide-react";
+import { Loader2, FileText, CheckCircle, Clock, MoreHorizontal, AlertTriangle, ServerCrash } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 
 // App Context
@@ -53,7 +52,7 @@ export default function DepartmentDashboard() {
   const { userProfile, profileStatus } = useAppPortal();
 
   const [complaints, setComplaints] = useState<Complaint[]>([]);
-  const [complaintsLoading, setComplaintsLoading] = useState(true);
+  const [pageState, setPageState] = useState<"loading" | "error" | "success">("loading");
   
   const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
   const [selectedComplaint, setSelectedComplaint] = useState<Complaint | null>(null);
@@ -62,37 +61,51 @@ export default function DepartmentDashboard() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    if (profileStatus !== 'loaded' || !userProfile?.assignedDepartment) {
-      if (profileStatus === 'loaded') {
-        setComplaintsLoading(false);
-      }
+    // Wait until profile is fully loaded or has failed
+    if (profileStatus === 'loading') {
+      setPageState('loading');
       return;
     }
 
-    setComplaintsLoading(true);
-    const complaintsQuery = query(
-        collection(db, "complaints"), 
-        where("category", "==", userProfile.assignedDepartment)
-    );
+    // If profile failed to load or user has no assigned department, show an error state.
+    if (profileStatus !== 'loaded' || !userProfile?.assignedDepartment) {
+      setPageState('error');
+      // No need for a toast here, the UI will show an error card.
+      return;
+    }
 
-    const unsubscribeComplaints = onSnapshot(complaintsQuery, (snapshot) => {
-        const deptComplaints = snapshot.docs.map((doc) => ({
+    const fetchComplaints = async () => {
+      setPageState('loading');
+      try {
+        const complaintsQuery = query(
+          collection(db, "complaints"),
+          where("category", "==", userProfile.assignedDepartment)
+        );
+
+        const snapshot = await getDocs(complaintsQuery);
+        const deptComplaints = snapshot.docs
+          .map((doc) => ({
             id: doc.id,
             ...doc.data(),
-        } as Complaint)).sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
+          } as Complaint))
+          .sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
+        
         setComplaints(deptComplaints);
-        setComplaintsLoading(false);
-    }, (error) => {
+        setPageState('success');
+      } catch (error) {
         console.error("Error fetching complaints:", error);
         toast({
-          variant: 'destructive', 
-          title: "Error Loading Complaints", 
+          variant: 'destructive',
+          title: "Error Loading Complaints",
           description: "There was an issue fetching data. You may not have the required permissions."
         });
-        setComplaintsLoading(false);
-    });
+        setPageState('error');
+      }
+    };
 
-    return () => unsubscribeComplaints();
+    fetchComplaints();
+    // Using onSnapshot would be better for real-time, but getDocs is more robust for debugging permissions.
+    // If this works, we can switch back.
   }, [userProfile, profileStatus, toast]);
 
   const dashboardStats = useMemo(() => {
@@ -122,6 +135,14 @@ export default function DepartmentDashboard() {
             updatedAt: serverTimestamp()
         });
         toast({ title: "Status Updated", description: `Complaint #${selectedComplaint.applicationNumber} is now '${newStatus}'.` });
+        // Refetch data after update
+        if (userProfile?.assignedDepartment) {
+             const complaintsQuery = query(collection(db, "complaints"), where("category", "==", userProfile.assignedDepartment));
+             const snapshot = await getDocs(complaintsQuery);
+             const deptComplaints = snapshot.docs.map(doc => ({id: doc.id, ...doc.data() } as Complaint)).sort((a,b) => b.createdAt.toMillis() - a.createdAt.toMillis());
+             setComplaints(deptComplaints);
+        }
+
     } catch(error) {
         console.error("Failed to update status: ", error);
         toast({ variant: 'destructive', title: 'Update Failed', description: 'Could not update the complaint status.' });
@@ -133,7 +154,7 @@ export default function DepartmentDashboard() {
   };
 
 
-  if (profileStatus === 'loading' || complaintsLoading) {
+  if (pageState === "loading") {
     return (
       <div className="space-y-6">
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -142,6 +163,20 @@ export default function DepartmentDashboard() {
         <Skeleton className="h-96" />
       </div>
     )
+  }
+
+  // New error state UI
+  if (pageState === "error") {
+      return (
+        <Card className="flex flex-col items-center justify-center p-8 text-center h-96">
+            <ServerCrash className="h-16 w-16 text-destructive mb-4" />
+            <CardTitle className="text-2xl mb-2">Failed to Load Data</CardTitle>
+            <CardDescription className="max-w-md">
+                We couldn't fetch the complaints for your department. This might be due to a network issue or a problem with your account permissions. Please try refreshing the page.
+            </CardDescription>
+            <Button onClick={() => window.location.reload()} className="mt-6">Refresh Page</Button>
+        </Card>
+      )
   }
 
   return (
