@@ -1,14 +1,19 @@
+
 "use client";
 
 import { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
 import { onSnapshot, collection, Timestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
+import { formatDistanceToNow } from "date-fns";
+
 
 // UI Components
 import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Loader2, Users, Shield, FileText, CheckCircle, BarChart2 } from "lucide-react";
+import { Loader2, Users, Shield, FileText, CheckCircle, BarChart2, Rss, UserPlus, FilePlus } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
+
 
 // Chart components
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis, Pie, PieChart, Cell } from "recharts";
@@ -27,14 +32,27 @@ interface UserProfile {
   fullName: string;
   email: string;
   district?: string;
+  assignedDepartment?: string;
   createdAt: Timestamp;
 }
 
 interface Complaint {
   id: string;
+  applicationNumber: string;
+  userName: string;
   category: string;
   status: "Pending" | "In-Progress" | "Resolved" | "Rejected" | "Re-assignment Requested";
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
 }
+
+interface ActivityEvent {
+    id: string;
+    type: 'NEW_USER' | 'NEW_COMPLAINT' | 'COMPLAINT_RESOLVED';
+    timestamp: Timestamp;
+    data: any;
+}
+
 
 const departmentChartConfig = {
   complaints: {
@@ -142,6 +160,63 @@ export default function SuperAdminDashboard() {
     return config;
   }, [unresolvedByDept]);
 
+  const activityFeed = useMemo(() => {
+    const userEvents: ActivityEvent[] = allUsers.map(user => ({
+        id: `user-${user.uid}`,
+        type: 'NEW_USER',
+        timestamp: user.createdAt,
+        data: { name: user.fullName, role: user.role, department: user.assignedDepartment }
+    }));
+
+    const complaintEvents: ActivityEvent[] = allComplaints.map(complaint => ({
+        id: `complaint-${complaint.id}`,
+        type: 'NEW_COMPLAINT',
+        timestamp: complaint.createdAt,
+        data: { userName: complaint.userName, category: complaint.category }
+    }));
+
+    const resolvedEvents: ActivityEvent[] = allComplaints
+        .filter(c => c.status === 'Resolved')
+        .map(complaint => ({
+            id: `resolved-${complaint.id}`,
+            type: 'COMPLAINT_RESOLVED',
+            timestamp: complaint.updatedAt,
+            data: { id: complaint.applicationNumber, category: complaint.category }
+        }));
+    
+    const validFeed = [...userEvents, ...complaintEvents, ...resolvedEvents]
+      .filter(event => event.timestamp && typeof event.timestamp.toMillis === 'function');
+      
+    validFeed.sort((a, b) => b.timestamp.toMillis() - a.timestamp.toMillis());
+    
+    return validFeed.slice(0, 15);
+  }, [allUsers, allComplaints]);
+
+
+  const renderActivity = (event: ActivityEvent) => {
+    const timeAgo = formatDistanceToNow(event.timestamp.toDate(), { addSuffix: true });
+    switch(event.type) {
+        case 'NEW_USER':
+            const { name, role, department } = event.data;
+            if (role === 'dept_admin') {
+                return <><p><span className="font-semibold">{name}</span> onboarded as <span className="font-semibold">{department} Dept. Admin</span>.</p><p className="text-xs text-muted-foreground">{timeAgo}</p></>;
+            }
+            return <><p>New citizen <span className="font-semibold">{name}</span> registered.</p><p className="text-xs text-muted-foreground">{timeAgo}</p></>;
+        case 'NEW_COMPLAINT':
+            return <><p>New grievance submitted for the <span className="font-semibold">{event.data.category}</span> department.</p><p className="text-xs text-muted-foreground">{timeAgo}</p></>;
+        case 'COMPLAINT_RESOLVED':
+            return <><p>A <span className="font-semibold">{event.data.category}</span> complaint was resolved.</p><p className="text-xs text-muted-foreground">{timeAgo}</p></>;
+        default:
+            return null;
+    }
+  }
+
+  const activityIcons: Record<ActivityEvent['type'], React.ReactNode> = {
+    NEW_USER: <UserPlus className="h-4 w-4 text-blue-500" />,
+    NEW_COMPLAINT: <FilePlus className="h-4 w-4 text-amber-500" />,
+    COMPLAINT_RESOLVED: <CheckCircle className="h-4 w-4 text-green-500" />,
+  }
+
   return (
     <div className="mx-auto grid w-full max-w-7xl items-start gap-6">
         {/* Stat Cards */}
@@ -188,8 +263,8 @@ export default function SuperAdminDashboard() {
             </Card>
         </div>
         
-         <div className="grid gap-6 lg:grid-cols-2">
-            <Card>
+         <div className="grid gap-6 lg:grid-cols-3">
+            <Card className="lg:col-span-1">
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2">
                         <BarChart2 className="h-5 w-5 text-muted-foreground" />
@@ -231,7 +306,7 @@ export default function SuperAdminDashboard() {
                     )}
                 </CardContent>
             </Card>
-            <Card>
+            <Card className="lg:col-span-1">
                 <CardHeader>
                     <CardTitle>Resolution Performance</CardTitle>
                     <CardDescription>
@@ -284,7 +359,45 @@ export default function SuperAdminDashboard() {
                     )}
                 </CardContent>
             </Card>
+
+            <Card className="lg:col-span-1">
+                 <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                        <Rss className="h-5 w-5 text-muted-foreground" />
+                        <span>Global Activity Feed</span>
+                    </CardTitle>
+                    <CardDescription>
+                        A live stream of recent events on the platform.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent className="h-[300px] overflow-y-auto pr-2">
+                     {loadingData ? (
+                        <div className="space-y-4">
+                            {[...Array(5)].map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}
+                        </div>
+                    ) : activityFeed.length > 0 ? (
+                        <div className="space-y-4">
+                            {activityFeed.map(event => (
+                                <div key={event.id} className="flex items-start gap-3 text-sm">
+                                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-muted mt-0.5">
+                                        {activityIcons[event.type]}
+                                    </div>
+                                    <div className="flex-1">
+                                        {renderActivity(event)}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    ) : (
+                        <div className="flex h-full flex-col items-center justify-center text-center">
+                            <Rss className="h-10 w-10 text-muted-foreground" />
+                            <p className="mt-4 text-sm font-medium text-muted-foreground">No recent activity.</p>
+                        </div>
+                    )}
+                </CardContent>
+            </Card>
         </div>
     </div>
   );
 }
+
