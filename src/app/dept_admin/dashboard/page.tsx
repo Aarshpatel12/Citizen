@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState, useMemo, useRef } from "react";
@@ -482,9 +483,10 @@ export default function DepartmentDashboard() {
                         <CardTitle>Assigned Grievances</CardTitle>
                         <CardDescription>Complaints that require your department's attention.</CardDescription>
                     </CardHeader>
-                    <CardContent>
+                    <CardContent className="p-0">
+                      <div className="relative max-h-[60vh] overflow-auto">
                         <Table>
-                        <TableHeader>
+                        <TableHeader className="sticky top-0 z-10 bg-muted/95 backdrop-blur supports-[backdrop-filter]:bg-muted/60">
                             <TableRow>
                                 <TableHead>Complaint No.</TableHead>
                                 <TableHead>Title</TableHead>
@@ -543,6 +545,7 @@ export default function DepartmentDashboard() {
                         )}
                         </TableBody>
                     </Table>
+                    </div>
                     </CardContent>
                 </Card>
             )}
@@ -692,3 +695,5 @@ export default function DepartmentDashboard() {
     </>
   );
 }
+
+    
