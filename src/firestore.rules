@@ -1,24 +1,30 @@
 
 rules_version = '2';
 service cloud.firestore {
+  // Helper function to check if the user is a super admin.
+  function isSuperAdmin() {
+    return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'super_admin';
+  }
+
   match /databases/{database}/documents {
     match /users/{userId} {
       // Allow user to create their own profile, ensuring the UID in the document
-      // matches their authentication UID. This prevents users from creating profiles for others.
+      // matches their authentication UID.
       allow create: if request.auth != null && request.auth.uid == userId
                       && request.resource.data.uid == request.auth.uid;
 
-      // Once created, a user can only read, update, or delete their own document.
-      allow read, update, delete: if request.auth != null && request.auth.uid == userId;
+      // A user can read, update, or delete their own document.
+      // A super admin can read any user document and list all users.
+      allow read: if (request.auth != null && request.auth.uid == userId) || isSuperAdmin();
+      allow update, delete: if request.auth != null && request.auth.uid == userId;
     }
     
     match /complaints/{complaintId} {
       // Any authenticated user can create a complaint, as long as they are the owner.
       allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
       
-      // Only the user who created the complaint can read it.
-      // (Admins/Departments will need separate rules later)
-      allow read: if request.auth != null && resource.data.userId == request.auth.uid;
+      // The user who created it or a super admin can read it.
+      allow read: if (request.auth != null && resource.data.userId == request.auth.uid) || isSuperAdmin();
       
       // User can update their own complaint only if its status is 'Pending'.
       allow update: if request.auth != null && resource.data.userId == request.auth.uid && resource.data.status == 'Pending';
