@@ -1,3 +1,4 @@
+
 rules_version = '2';
 
 service firebase.storage {
@@ -10,6 +11,12 @@ service firebase.storage {
 
       // Allow write (create, update, delete) only if the authenticated user's ID
       // matches the {userId} segment in the path.
+      allow write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // Allow users to upload and read their own profile picture.
+    match /profile-pictures/{userId}/profile.jpg {
+      allow read;
       allow write: if request.auth != null && request.auth.uid == userId;
     }
   }
