@@ -43,6 +43,7 @@ import {
 interface Complaint {
   id: string;
   applicationNumber: string;
+  title: string;
   category: string;
   status: "Pending" | "In-Progress" | "Resolved" | "Rejected";
   createdAt: Timestamp;
@@ -126,7 +127,11 @@ export function CitizenComplaintsTable() {
         return complaint.status === statusFilter;
       })
       .filter((complaint) => {
-        return complaint.applicationNumber.toLowerCase().includes(searchTerm.toLowerCase());
+        const searchTermLower = searchTerm.toLowerCase();
+        return (
+            complaint.applicationNumber.toLowerCase().includes(searchTermLower) ||
+            complaint.title.toLowerCase().includes(searchTermLower)
+        )
       });
   }, [complaints, searchTerm, statusFilter]);
 
@@ -139,9 +144,10 @@ export function CitizenComplaintsTable() {
   const renderSkeleton = () => (
     Array.from({ length: 3 }).map((_, index) => (
       <TableRow key={index}>
-        <TableCell colSpan={6} className="p-0">
+        <TableCell colSpan={7} className="p-0">
             <div className="flex items-center gap-4 p-4">
                 <Skeleton className="h-6 w-24" />
+                <Skeleton className="h-6 w-40" />
                 <Skeleton className="h-6 w-32" />
                 <Skeleton className="h-6 w-28" />
                 <Skeleton className="h-6 w-24" />
@@ -165,7 +171,7 @@ export function CitizenComplaintsTable() {
               <div className="relative w-full sm:max-w-xs">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
-                  placeholder="Search by Complaint No."
+                  placeholder="Search by ID or Title..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="pl-10 bg-background"
@@ -222,6 +228,7 @@ export function CitizenComplaintsTable() {
             <TableHeader className="bg-muted/50">
               <TableRow>
                 <TableHead className="w-[180px]">Complaint No.</TableHead>
+                <TableHead className="min-w-[200px]">Title</TableHead>
                 <TableHead>Department</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Submission Date</TableHead>
@@ -241,6 +248,7 @@ export function CitizenComplaintsTable() {
                         <span>{complaint.applicationNumber}</span>
                       </div>
                     </TableCell>
+                    <TableCell className="font-medium">{complaint.title}</TableCell>
                     <TableCell className="font-medium text-foreground/80">{complaint.category}</TableCell>
                     <TableCell>
                       <Badge className={`${statusStyles[complaint.status].badge} gap-1.5 pl-2 pr-3`}>
@@ -280,7 +288,7 @@ export function CitizenComplaintsTable() {
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={6} className="h-48 text-center">
+                  <TableCell colSpan={7} className="h-48 text-center">
                     <div className="flex flex-col items-center justify-center gap-4">
                       <Inbox className="h-12 w-12 text-muted-foreground" />
                       <div className="space-y-1">
