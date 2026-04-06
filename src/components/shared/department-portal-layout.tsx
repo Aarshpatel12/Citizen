@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -20,7 +21,7 @@ import { Badge } from "@/components/ui/badge";
 
 const NavLink = ({ href, icon: Icon, label }: { href: string, icon: React.ElementType, label: string }) => {
   const pathname = usePathname();
-  const isActive = href === "/department/dashboard" ? pathname === href : pathname.startsWith(href);
+  const isActive = href === "/dept_admin/dashboard" ? pathname === href : pathname.startsWith(href);
 
   return (
     <Tooltip>
@@ -43,7 +44,7 @@ const NavLink = ({ href, icon: Icon, label }: { href: string, icon: React.Elemen
 
 const MobileNavLink = ({ href, icon: Icon, label }: { href: string, icon: React.ElementType, label: string }) => {
     const pathname = usePathname();
-    const isActive = href === "/department/dashboard" ? pathname === href : pathname.startsWith(href);
+    const isActive = href === "/dept_admin/dashboard" ? pathname === href : pathname.startsWith(href);
     return (
         <Link href={href} className={cn("flex items-center gap-4 rounded-lg px-3 py-2 text-emerald-100 transition-all hover:text-white hover:bg-white/10", isActive && "bg-white/20 text-white")}>
             <Icon className="h-4 w-4" />
@@ -104,8 +105,8 @@ export default function DepartmentPortalLayout({ children }: { children: React.R
   }, [authInitialized, firebaseUser, router, toast]);
 
   const getPageTitle = () => {
-    if (pathname === "/department/dashboard") return `${userProfile?.assignedDepartment || ''} Dept. Dashboard`;
-    if (pathname.includes("/settings")) return "Department Settings";
+    if (pathname === "/dept_admin/dashboard") return `${userProfile?.assignedDepartment || ''} Dept. Dashboard`;
+    if (pathname.includes("/dept_admin/settings")) return "Department Settings";
     return "Department Portal";
   };
 
@@ -148,16 +149,16 @@ export default function DepartmentPortalLayout({ children }: { children: React.R
           <aside className="fixed inset-y-0 left-0 z-10 hidden w-16 flex-col border-r bg-[#0B5345] sm:flex">
             <nav className="flex flex-col items-center gap-4 px-2 py-4">
               <Link
-                href="/department/dashboard"
+                href="/dept_admin/dashboard"
                 className="group mb-2 flex h-9 w-9 shrink-0 items-center justify-center gap-2 rounded-full bg-primary text-lg font-semibold text-primary-foreground md:h-8 md:w-8 md:text-base"
               >
                 <Shield className="h-4 w-4 transition-all group-hover:scale-110" />
                 <span className="sr-only">CivicConnect</span>
               </Link>
-              <NavLink href="/department/dashboard" icon={LayoutGrid} label="Dashboard" />
+              <NavLink href="/dept_admin/dashboard" icon={LayoutGrid} label="Dashboard" />
             </nav>
             <nav className="mt-auto flex flex-col items-center gap-4 px-2 py-4">
-              <NavLink href="/department/settings" icon={Settings} label="Settings" />
+              <NavLink href="/dept_admin/settings" icon={Settings} label="Settings" />
             </nav>
           </aside>
 
@@ -174,14 +175,14 @@ export default function DepartmentPortalLayout({ children }: { children: React.R
                     <SheetContent side="left" className="sm:max-w-xs bg-[#0B5345] text-white border-r-0">
                       <nav className="grid gap-2 text-base font-medium p-4">
                           <Link
-                          href="/department/dashboard"
+                          href="/dept_admin/dashboard"
                           className="group flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-full bg-primary text-lg font-semibold text-primary-foreground mb-4"
                         >
                           <Shield className="h-5 w-5 transition-all group-hover:scale-110" />
                           <span className="sr-only">CivicConnect</span>
                         </Link>
-                        <MobileNavLink href="/department/dashboard" icon={LayoutGrid} label="Dashboard" />
-                        <MobileNavLink href="/department/settings" icon={Settings} label="Settings" />
+                        <MobileNavLink href="/dept_admin/dashboard" icon={LayoutGrid} label="Dashboard" />
+                        <MobileNavLink href="/dept_admin/settings" icon={Settings} label="Settings" />
                       </nav>
                     </SheetContent>
                   </Sheet>
@@ -207,7 +208,7 @@ export default function DepartmentPortalLayout({ children }: { children: React.R
                         </div>
                         </DropdownMenuLabel>
                         <DropdownMenuSeparator />
-                        <DropdownMenuItem asChild><Link href="/department/settings" className="flex items-center cursor-pointer"><Settings className="mr-2 h-4 w-4" />Settings</Link></DropdownMenuItem>
+                        <DropdownMenuItem asChild><Link href="/dept_admin/settings" className="flex items-center cursor-pointer"><Settings className="mr-2 h-4 w-4" />Settings</Link></DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem onClick={handleLogout} className="cursor-pointer text-red-500 focus:bg-red-50 focus:text-red-600">
                         <LogOut className="mr-2 h-4 w-4" />
