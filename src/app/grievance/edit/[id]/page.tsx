@@ -261,10 +261,10 @@ export default function EditGrievancePage() {
                         <FormItem>
                             <FormLabel>Location of Grievance</FormLabel>
                             <FormControl>
-                                <Input placeholder="Provide a specific address or landmark" {...field} />
+                                <Input placeholder="Location cannot be changed" {...field} disabled />
                             </FormControl>
                             <FormDescription>
-                                A more precise location helps in faster resolution.
+                                The location of the original complaint cannot be changed during an edit.
                             </FormDescription>
                             <FormMessage />
                         </FormItem>
