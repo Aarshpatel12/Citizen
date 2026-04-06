@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect, useTransition, useRef } from "react";
@@ -477,16 +478,11 @@ export default function NewGrievancePage() {
           videoURL = await getDownloadURL(videoStorageRef);
       }
       
-      const now = new Date();
-      const year = now.getFullYear().toString().slice(-2);
-      const month = (now.getMonth() + 1).toString().padStart(2, '0');
-      const day = now.getDate().toString().padStart(2, '0');
-      const datePart = `${year}${month}${day}`;
-      const randomPart = Math.floor(1000 + Math.random() * 9000).toString();
-      const generatedComplaintNumber = `REQ-${datePart}-${randomPart}`;
+      const randomPart = Math.floor(100000 + Math.random() * 900000).toString();
+      const generatedComplaintNumber = `CN-${randomPart}`;
 
       const complaintData = {
-        complaintNumber: generatedComplaintNumber,
+        applicationNumber: generatedComplaintNumber,
         userId: user.uid,
         userName: userProfile.fullName,
         userDistrict: userProfile.district,
@@ -921,7 +917,7 @@ export default function NewGrievancePage() {
                   <h2 className="text-2xl font-bold tracking-tight">Complaint Lodged Successfully!</h2>
                    {displayComplaintNumber && (
                     <p className="mt-2 text-muted-foreground">
-                        Your Complaint Number is: <span className="font-bold text-primary">{displayComplaintNumber}</span>
+                        Your Application Number is: <span className="font-bold text-primary">{displayComplaintNumber}</span>
                     </p>
                    )}
                   <p className="mt-1 text-muted-foreground">
@@ -948,5 +944,7 @@ export default function NewGrievancePage() {
       </div>
   );
 }
+
+    
 
     
