@@ -338,9 +338,9 @@ export function CitizenComplaintsTable() {
                           <span className="font-medium">{complaint.status}</span>
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-muted-foreground">{formatDate(complaint.createdAt)}</TableCell>
-                      <TableCell className="text-muted-foreground">{formatDate(complaint.updatedAt)}</TableCell>
-                      <TableCell className="font-medium text-destructive">
+                      <TableCell className="text-muted-foreground font-mono">{formatDate(complaint.createdAt)}</TableCell>
+                      <TableCell className="text-muted-foreground font-mono">{formatDate(complaint.updatedAt)}</TableCell>
+                      <TableCell className="font-medium text-destructive font-mono">
                         {complaint.deadline ? format(parseISO(complaint.deadline), "dd MMM, yyyy") : 'N/A'}
                       </TableCell>
                       <TableCell className="text-right">
