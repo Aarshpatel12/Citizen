@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState, useMemo, useRef } from "react";
@@ -64,6 +65,7 @@ export default function DepartmentDashboard() {
 
   const [complaints, setComplaints] = useState<Complaint[]>([]);
   const [pageState, setPageState] = useState<"loading" | "error" | "success">("loading");
+  const [activeTab, setActiveTab] = useState("list");
   
   const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
   const [selectedComplaint, setSelectedComplaint] = useState<Complaint | null>(null);
@@ -403,7 +405,7 @@ export default function DepartmentDashboard() {
         </div>
 
         {/* Complaints Table & Map */}
-        <Tabs defaultValue="list">
+        <Tabs defaultValue="list" value={activeTab} onValueChange={setActiveTab}>
           <div className="flex justify-between items-center mb-4">
               <TabsList>
                   <TabsTrigger value="list"><List className="mr-2"/>List View</TabsTrigger>
@@ -544,7 +546,7 @@ export default function DepartmentDashboard() {
             </TabsContent>
              <TabsContent value="map">
                 <Card className="h-[70vh]">
-                  <ComplaintMap complaints={filteredComplaints} />
+                  {activeTab === 'map' && <ComplaintMap complaints={filteredComplaints} />}
                 </Card>
             </TabsContent>
         </Tabs>
@@ -688,3 +690,5 @@ export default function DepartmentDashboard() {
     </>
   );
 }
+
+    
