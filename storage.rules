@@ -19,5 +19,17 @@ service firebase.storage {
       allow read;
       allow write: if request.auth != null && request.auth.uid == userId;
     }
+
+    // Helper function to check if the user is a dept_admin or sub-member for a specific department
+    function isDeptStaff(department) {
+      let userDoc = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      return request.auth != null && (userDoc.role == 'dept_admin' || userDoc.role == 'dept_sub_member') && userDoc.assignedDepartment == department;
+    }
+
+    // Allow dept staff to upload resolution proof for a complaint.
+    match /resolutions/{complaintId}/{fileName} {
+      allow read;
+      allow write: if request.auth != null && isDeptStaff(get(/databases/$(database)/documents/complaints/$(complaintId)).data.category);
+    }
   }
 }

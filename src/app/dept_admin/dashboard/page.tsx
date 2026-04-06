@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 import { collection, query, where, Timestamp, updateDoc, serverTimestamp, doc, getDocs } from "firebase/firestore";
-import { db } from "@/lib/firebase/client";
+import { getStorage, ref as storageRef, uploadString, getDownloadURL } from "firebase/storage";
+import { db, storage } from "@/lib/firebase/client";
 import { format, parseISO } from "date-fns";
 import { cn } from "@/lib/utils";
 
@@ -20,9 +22,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
+import { Separator } from "@/components/ui/separator";
+
 
 // Icons
-import { Loader2, FileText, CheckCircle, Clock, MoreHorizontal, AlertTriangle, ServerCrash, Search, ListFilter, Calendar as CalendarIcon, X } from "lucide-react";
+import { Loader2, FileText, CheckCircle, Clock, MoreHorizontal, AlertTriangle, ServerCrash, Search, ListFilter, Calendar as CalendarIcon, X, Upload, Trash2 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 
 // App Context
@@ -31,6 +35,7 @@ import { useAppPortal } from "@/contexts/AppPortalContext";
 
 interface Complaint {
   id: string;
+  userId: string;
   applicationNumber: string;
   title: string;
   userName: string;
@@ -41,6 +46,8 @@ interface Complaint {
   deadline?: string;
   departmentRemarks?: string;
   location?: string;
+  resolutionSummary?: string;
+  resolutionPhotoURL?: string;
 }
 
 const statusStyles: Record<Complaint["status"], string> = {
@@ -61,7 +68,11 @@ export default function DepartmentDashboard() {
   const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
   const [selectedComplaint, setSelectedComplaint] = useState<Complaint | null>(null);
   const [newStatus, setNewStatus] = useState<Complaint['status'] | ''>('');
-  const [remarks, setRemarks] = useState('');
+  const [departmentRemarks, setDepartmentRemarks] = useState('');
+  const [resolutionSummary, setResolutionSummary] = useState('');
+  const [resolutionPhoto, setResolutionPhoto] = useState<string | null>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Filter states
@@ -158,22 +169,63 @@ export default function DepartmentDashboard() {
   const handleUpdateStatusClick = (complaint: Complaint) => {
     setSelectedComplaint(complaint);
     setNewStatus(complaint.status);
-    setRemarks(complaint.departmentRemarks || '');
+    setDepartmentRemarks(complaint.departmentRemarks || '');
+    setResolutionSummary('');
+    setResolutionPhoto(null);
     setIsUpdateModalOpen(true);
+  };
+
+  const handlePhotoFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = (loadEvent) => {
+        const result = loadEvent.target?.result as string;
+        setResolutionPhoto(result);
+      };
+      reader.readAsDataURL(file);
+    }
   };
   
   const handleUpdateSubmit = async () => {
     if (!selectedComplaint || !newStatus) return;
 
     setIsSubmitting(true);
+
+    if (newStatus === 'Resolved' && !resolutionSummary && !resolutionPhoto) {
+        toast({
+            variant: 'destructive',
+            title: 'Proof of Resolution Required',
+            description: 'To resolve a complaint, please provide a resolution summary or upload a photo.',
+        });
+        setIsSubmitting(false);
+        return;
+    }
+
     try {
         const complaintRef = doc(db, "complaints", selectedComplaint.id);
-        await updateDoc(complaintRef, {
+
+        let photoURL = null;
+        if (resolutionPhoto) {
+            const photoStorageRef = storageRef(storage, `resolutions/${selectedComplaint.id}/resolution.jpg`);
+            await uploadString(photoStorageRef, resolutionPhoto, 'data_url');
+            photoURL = await getDownloadURL(photoStorageRef);
+        }
+
+        const dataToUpdate: any = {
             status: newStatus,
-            departmentRemarks: remarks,
-            updatedAt: serverTimestamp()
-        });
+            departmentRemarks: departmentRemarks,
+            updatedAt: serverTimestamp(),
+        };
+        
+        if (newStatus === 'Resolved') {
+            dataToUpdate.resolutionSummary = resolutionSummary || null;
+            dataToUpdate.resolutionPhotoURL = photoURL;
+        }
+
+        await updateDoc(complaintRef, dataToUpdate);
         toast({ title: "Status Updated", description: `Complaint #${selectedComplaint.applicationNumber} is now '${newStatus}'.` });
+        
         // Refetch data after update
         if (userProfile?.assignedDepartment) {
              const complaintsQuery = query(collection(db, "complaints"), where("category", "==", userProfile.assignedDepartment));
@@ -393,41 +445,89 @@ export default function DepartmentDashboard() {
       </div>
 
        {/* Update Status Modal */}
-      <Dialog open={isUpdateModalOpen} onOpenChange={setIsUpdateModalOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Update Status for #{selectedComplaint?.applicationNumber}</DialogTitle>
-            <DialogDescription>{selectedComplaint?.title}</DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-4 py-4">
-            <div className="grid grid-cols-4 items-center gap-4">
-                <label htmlFor="status-select" className="text-right">Status</label>
-                <Select value={newStatus} onValueChange={(value) => setNewStatus(value as Complaint['status'])}>
-                    <SelectTrigger id="status-select" className="col-span-3">
-                        <SelectValue placeholder="Select new status" />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="Pending">Pending</SelectItem>
-                        <SelectItem value="In-Progress">In-Progress</SelectItem>
-                        <SelectItem value="Resolved">Resolved</SelectItem>
-                        <SelectItem value="Rejected">Rejected</SelectItem>
-                    </SelectContent>
-                </Select>
-            </div>
-             <div className="grid grid-cols-4 items-start gap-4">
-                <label htmlFor="remarks" className="text-right pt-2">Remarks</label>
-                <Textarea id="remarks" value={remarks} onChange={(e) => setRemarks(e.target.value)} className="col-span-3" placeholder="Add optional remarks for the citizen..."/>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsUpdateModalOpen(false)}>Cancel</Button>
-            <Button onClick={handleUpdateSubmit} disabled={isSubmitting}>
-              {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Save Changes
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        <Dialog open={isUpdateModalOpen} onOpenChange={setIsUpdateModalOpen}>
+            <DialogContent className="sm:max-w-lg">
+                <DialogHeader>
+                    <DialogTitle>Update Status for #{selectedComplaint?.applicationNumber}</DialogTitle>
+                    <DialogDescription>{selectedComplaint?.title}</DialogDescription>
+                </DialogHeader>
+                <div className="grid gap-6 py-4">
+                    <div className="grid grid-cols-4 items-center gap-4">
+                        <label htmlFor="status-select" className="text-right">Status</label>
+                        <Select value={newStatus} onValueChange={(value) => setNewStatus(value as Complaint['status'])}>
+                            <SelectTrigger id="status-select" className="col-span-3">
+                                <SelectValue placeholder="Select new status" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="Pending">Pending</SelectItem>
+                                <SelectItem value="In-Progress">In-Progress</SelectItem>
+                                <SelectItem value="Resolved">Resolved</SelectItem>
+                                <SelectItem value="Rejected">Rejected</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <div className="grid grid-cols-4 items-start gap-4">
+                        <label htmlFor="remarks" className="text-right pt-2">Remarks</label>
+                        <Textarea id="remarks" value={departmentRemarks} onChange={(e) => setDepartmentRemarks(e.target.value)} className="col-span-3" placeholder="Add optional remarks for the citizen..."/>
+                    </div>
+
+                    {newStatus === 'Resolved' && (
+                        <>
+                            <Separator />
+                            <div className="space-y-4">
+                                <h4 className="font-medium text-center">Proof of Resolution</h4>
+                                <div className="grid items-start gap-4">
+                                    <label htmlFor="resolution-summary">Resolution Summary</label>
+                                    <Textarea id="resolution-summary" value={resolutionSummary} onChange={(e) => setResolutionSummary(e.target.value)} placeholder="Describe how the issue was resolved..."/>
+                                </div>
+                                <div className="flex items-center justify-center text-sm text-muted-foreground">
+                                    <Separator className="flex-1" /> <span className="mx-2">OR</span> <Separator className="flex-1" />
+                                </div>
+                                <div className="space-y-2">
+                                    <label>Resolution Photo</label>
+                                    <Input
+                                        ref={photoInputRef}
+                                        type="file"
+                                        className="hidden"
+                                        accept="image/png, image/jpeg, image/webp"
+                                        onChange={handlePhotoFileChange}
+                                    />
+                                    {resolutionPhoto ? (
+                                        <div className="relative w-full aspect-video">
+                                            <Image src={resolutionPhoto} alt="Resolution proof" className="rounded-md object-contain border bg-muted/50" fill />
+                                            <Button
+                                                type="button"
+                                                variant="destructive"
+                                                size="icon"
+                                                className="absolute -top-2 -right-2 h-7 w-7 rounded-full"
+                                                onClick={() => {
+                                                    setResolutionPhoto(null);
+                                                    if (photoInputRef.current) photoInputRef.current.value = "";
+                                                }}
+                                            >
+                                                <Trash2 className="h-4 w-4" />
+                                            </Button>
+                                        </div>
+                                    ) : (
+                                        <Button type="button" variant="outline" className="w-full" onClick={() => photoInputRef.current?.click()}>
+                                            <Upload className="mr-2 h-4 w-4" /> Upload Photo
+                                        </Button>
+                                    )}
+                                </div>
+                                <p className="text-xs text-muted-foreground text-center">Please provide either a summary or a photo as proof of resolution.</p>
+                            </div>
+                        </>
+                    )}
+                </div>
+                <DialogFooter>
+                    <Button variant="outline" onClick={() => setIsUpdateModalOpen(false)}>Cancel</Button>
+                    <Button onClick={handleUpdateSubmit} disabled={isSubmitting}>
+                    {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    Save Changes
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     </>
   );
 }

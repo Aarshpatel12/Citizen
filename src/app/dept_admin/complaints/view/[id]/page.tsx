@@ -37,6 +37,8 @@ interface Complaint {
     photoURL?: string;
     videoURL?: string;
     departmentRemarks?: string;
+    resolutionSummary?: string;
+    resolutionPhotoURL?: string;
 }
 
 const statusStyles: Record<Complaint["status"], string> = {
@@ -264,6 +266,29 @@ export default function ViewDepartmentGrievancePage() {
                         </div>
                     </div>
                 )}
+                
+                {/* Proof of Resolution */}
+                {complaint.status === 'Resolved' && (complaint.resolutionSummary || complaint.resolutionPhotoURL) && (
+                    <div className="space-y-4 pt-4">
+                        <Separator />
+                        <h3 className="font-semibold text-lg text-green-700">Proof of Resolution</h3>
+                        {complaint.resolutionSummary && (
+                        <div className="space-y-2">
+                            <h4 className="font-medium flex items-center gap-2"><FileText className="h-4 w-4"/> Resolution Summary</h4>
+                            <p className="text-muted-foreground bg-green-50 p-4 rounded-md border border-green-200">{complaint.resolutionSummary}</p>
+                        </div>
+                        )}
+                        {complaint.resolutionPhotoURL && (
+                        <div className="space-y-2">
+                            <h4 className="font-medium flex items-center gap-2"><Camera className="h-4 w-4"/> Resolution Photo</h4>
+                            <div className="relative aspect-video w-full rounded-lg overflow-hidden border">
+                                <Image src={complaint.resolutionPhotoURL} alt="Resolution Photo" fill style={{objectFit: "cover"}} />
+                            </div>
+                        </div>
+                        )}
+                    </div>
+                )}
+
 
                  <Separator />
 

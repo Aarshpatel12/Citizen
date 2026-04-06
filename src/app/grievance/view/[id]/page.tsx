@@ -12,7 +12,7 @@ import { format } from "date-fns";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Loader2, ArrowLeft, Ban, ShieldAlert, BadgeInfo, FileText, CalendarDays, Tags, MapPin, Camera, Video, AlertTriangle } from "lucide-react";
+import { Loader2, ArrowLeft, Ban, ShieldAlert, BadgeInfo, FileText, CalendarDays, Tags, MapPin, Camera, Video, AlertTriangle, MessageSquare } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
@@ -35,6 +35,9 @@ interface Complaint {
     tags: string[];
     photoURL?: string;
     videoURL?: string;
+    departmentRemarks?: string;
+    resolutionSummary?: string;
+    resolutionPhotoURL?: string;
 }
 
 const statusStyles: Record<Complaint["status"], string> = {
@@ -233,13 +236,38 @@ export default function ViewGrievancePage() {
                     <p className="text-muted-foreground bg-muted/50 p-4 rounded-md border">{complaint.description}</p>
                 </div>
 
-                 {/* Tags */}
-                <div className="space-y-2">
-                    <h3 className="font-semibold flex items-center gap-2"><Tags className="h-5 w-5"/> AI Generated Tags</h3>
-                    <div className="flex flex-wrap gap-2">
-                        {complaint.tags.map(tag => <Badge key={tag} variant="outline">{tag}</Badge>)}
+                {/* Department Response */}
+                {complaint.status !== 'Pending' && (
+                    <div className="space-y-4 pt-4">
+                        <Separator />
+                        <h3 className="font-semibold text-lg text-primary">Department Response</h3>
+                        {complaint.departmentRemarks && (
+                             <div className="space-y-2">
+                                <h4 className="font-medium flex items-center gap-2"><MessageSquare className="h-4 w-4"/> Official Remarks</h4>
+                                <p className="text-muted-foreground bg-blue-50 p-4 rounded-md border border-blue-200">{complaint.departmentRemarks}</p>
+                            </div>
+                        )}
+                        {complaint.status === 'Resolved' && (complaint.resolutionSummary || complaint.resolutionPhotoURL) && (
+                            <div className="space-y-4 pt-2">
+                                <h4 className="font-medium flex items-center gap-2 text-green-700"><CheckCircle2 className="h-4 w-4"/> Proof of Resolution</h4>
+                                {complaint.resolutionSummary && (
+                                     <div className="space-y-2">
+                                        <h5 className="font-semibold flex items-center gap-2 text-sm"><FileText className="h-4 w-4"/> Resolution Summary</h5>
+                                        <p className="text-muted-foreground bg-green-50 p-4 rounded-md border border-green-200">{complaint.resolutionSummary}</p>
+                                    </div>
+                                )}
+                                {complaint.resolutionPhotoURL && (
+                                    <div className="space-y-2">
+                                        <h5 className="font-semibold flex items-center gap-2 text-sm"><Camera className="h-4 w-4"/> Resolution Photo</h5>
+                                        <div className="relative aspect-video w-full rounded-lg overflow-hidden border">
+                                            <Image src={complaint.resolutionPhotoURL} alt="Resolution Photo" fill style={{objectFit: "cover"}} />
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        )}
                     </div>
-                </div>
+                )}
                 
                  {/* Location */}
                 {complaint.location && (
@@ -273,6 +301,14 @@ export default function ViewGrievancePage() {
                 )}
 
                  <Separator />
+
+                 {/* Tags */}
+                <div className="space-y-2">
+                    <h3 className="font-semibold flex items-center gap-2"><Tags className="h-5 w-5"/> AI Generated Tags</h3>
+                    <div className="flex flex-wrap gap-2">
+                        {complaint.tags.map(tag => <Badge key={tag} variant="outline">{tag}</Badge>)}
+                    </div>
+                </div>
 
                 {/* Dates */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm text-muted-foreground">
