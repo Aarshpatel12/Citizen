@@ -26,7 +26,7 @@ import { cn } from "@/lib/utils";
 // UI Components
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Loader2, BarChart2, Clock, AlertTriangle, Users, Tag, Calendar as CalendarIcon, CalendarClock, CalendarDays, CalendarRange, List, MoreHorizontal, FileText, BellRing } from "lucide-react";
+import { Loader2, BarChart2, Clock, AlertTriangle, Users, Tag, Calendar as CalendarIcon, CalendarClock, CalendarDays, CalendarRange, List, MoreHorizontal, FileText, BellRing, FilterX } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
@@ -115,9 +115,13 @@ export default function AnalyticsPage() {
   const [allComplaints, setAllComplaints] = useState<Complaint[]>([]);
   const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
   const [loadingData, setLoadingData] = useState(true);
+  
+  // Filter States
   const [selectedDept, setSelectedDept] = useState<string>("All");
   const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined);
   const [activePreset, setActivePreset] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<string>("All");
+
 
   // Data fetching for analytics
   useEffect(() => {
@@ -161,6 +165,7 @@ export default function AnalyticsPage() {
     }
   }, [toast]);
   
+  // Date Picker Preset Handler
   const setPreset = (preset: 'today' | 'last7' | 'last30' | 'thisMonth' | 'lastQuarter') => {
     setActivePreset(preset);
     const now = new Date();
@@ -188,7 +193,61 @@ export default function AnalyticsPage() {
     setActivePreset(null);
     setDateRange(range);
   };
+  
+  // Interactive Chart Click Handlers
+  const handleDeptChartClick = (e: any) => {
+    if (e && e.activePayload && e.activePayload.length > 0) {
+      const payload = e.activePayload[0];
+      if (payload && payload.payload) {
+        const department = payload.payload.name;
+        const status = payload.dataKey;
+        if (department) setSelectedDept(department);
+        if (status) setStatusFilter(status as string);
+      }
+    }
+  };
 
+  const handleYAxisClick = (e: any) => {
+    if (e && e.value) {
+      setSelectedDept(e.value);
+      setStatusFilter("All");
+    }
+  };
+
+  const handleStatusChartClick = (e: any) => {
+    if (e && e.activePayload && e.activePayload.length > 0) {
+      const payload = e.activePayload[0];
+      if (payload && payload.payload) {
+        const status = payload.payload.name;
+        if (status) setStatusFilter(status as string);
+      }
+    }
+  };
+
+
+  // Memoized data pipelines
+  const dateFilteredComplaints = useMemo(() => {
+    return allComplaints.filter(c => {
+      if (dateRange?.from && c.createdAt.toDate() < dateRange.from) return false;
+      if (dateRange?.to) {
+        const toDate = new Date(dateRange.to);
+        toDate.setHours(23, 59, 59, 999);
+        if (c.createdAt.toDate() > toDate) return false;
+      }
+      return true;
+    });
+  }, [allComplaints, dateRange]);
+
+  const departmentFilteredComplaints = useMemo(() => {
+    if (selectedDept === 'All') return dateFilteredComplaints;
+    return dateFilteredComplaints.filter(c => c.category === selectedDept);
+  }, [dateFilteredComplaints, selectedDept]);
+  
+  const tableFilteredComplaints = useMemo(() => {
+    if (statusFilter === 'All') return departmentFilteredComplaints;
+    return departmentFilteredComplaints.filter(c => c.status === statusFilter);
+  }, [departmentFilteredComplaints, statusFilter]);
+  
 
   // Memoized list of unique departments for the selector
   const departments = useMemo(() => {
@@ -199,34 +258,11 @@ export default function AnalyticsPage() {
     return ["All", ...Array.from(deptSet).sort()];
   }, [allComplaints]);
 
-  // Memoized filtered complaints based on selection
-  const filteredComplaints = useMemo(() => {
-    return allComplaints.filter(c => {
-      // Date Range filter
-      if (dateRange?.from && c.createdAt.toDate() < dateRange.from) {
-        return false;
-      }
-      // Set to end of day for 'to' date
-      if (dateRange?.to) {
-        const toDate = new Date(dateRange.to);
-        toDate.setHours(23, 59, 59, 999);
-        if (c.createdAt.toDate() > toDate) {
-          return false;
-        }
-      }
-      // Department filter
-      if (selectedDept !== 'All' && c.category !== selectedDept) {
-        return false;
-      }
-      return true;
-    });
-  }, [allComplaints, selectedDept, dateRange]);
-  
   // Memoized calculation for department comparison (only for "All" view)
   const complaintsByDept = useMemo(() => {
     if (selectedDept !== "All") return [];
     
-    const counts = filteredComplaints.reduce((acc, complaint) => {
+    const counts = dateFilteredComplaints.reduce((acc, complaint) => {
       const category = complaint.category || "Other";
       if (!acc[category]) {
           acc[category] = { name: category, Pending: 0, "In-Progress": 0, Resolved: 0, Rejected: 0, "Re-assignment Requested": 0 };
@@ -242,13 +278,13 @@ export default function AnalyticsPage() {
         const totalB = b.Pending + b["In-Progress"] + b.Resolved + b.Rejected + b["Re-assignment Requested"];
         return totalB - totalA;
     });
-  }, [filteredComplaints, selectedDept]);
+  }, [dateFilteredComplaints, selectedDept]);
 
   // Memoized calculation for status breakdown (for single department view)
   const statusBreakdownData = useMemo(() => {
     if (selectedDept === "All") return [];
 
-    const counts = filteredComplaints.reduce((acc, complaint) => {
+    const counts = departmentFilteredComplaints.reduce((acc, complaint) => {
         acc[complaint.status] = (acc[complaint.status] || 0) + 1;
         return acc;
     }, {} as Record<string, number>);
@@ -258,13 +294,13 @@ export default function AnalyticsPage() {
         complaints: value,
         fill: `var(--color-${name})`
     }));
-  }, [filteredComplaints, selectedDept]);
+  }, [departmentFilteredComplaints, selectedDept]);
   
   // Memoized calculation for tag breakdown (for single department view)
   const tagBreakdownData = useMemo(() => {
     if (selectedDept === 'All') return [];
     
-    const tagCounts = filteredComplaints.reduce((acc, complaint) => {
+    const tagCounts = departmentFilteredComplaints.reduce((acc, complaint) => {
       if (complaint.tags) {
         complaint.tags.forEach(tag => {
           const cleanTag = tag.startsWith('#') ? tag.substring(1) : tag;
@@ -277,7 +313,7 @@ export default function AnalyticsPage() {
     return Object.entries(tagCounts)
       .map(([name, value]) => ({ name, value }))
       .sort((a, b) => b.value - a.value);
-  }, [filteredComplaints, selectedDept]);
+  }, [departmentFilteredComplaints, selectedDept]);
 
   const tagBreakdownChartConfig = useMemo(() => {
     const config: ChartConfig = {
@@ -299,12 +335,12 @@ export default function AnalyticsPage() {
 
   // Memoized calculation for department-specific metric cards
   const departmentMetrics = useMemo(() => {
-    if (selectedDept === 'All' || !filteredComplaints.length) {
+    if (selectedDept === 'All' || !departmentFilteredComplaints.length) {
         return null;
     }
 
     // Avg Resolution Time
-    const resolvedComplaints = filteredComplaints.filter(c => c.status === 'Resolved' && c.createdAt && c.updatedAt);
+    const resolvedComplaints = departmentFilteredComplaints.filter(c => c.status === 'Resolved' && c.createdAt && c.updatedAt);
     let avgResolutionTime: string | number = "N/A";
     if (resolvedComplaints.length > 0) {
       const totalResolutionTime = resolvedComplaints.reduce((acc, c) => {
@@ -316,7 +352,7 @@ export default function AnalyticsPage() {
     
     // Overdue Complaints
     const now = new Date();
-    const overdueComplaints = filteredComplaints.filter(c => 
+    const overdueComplaints = departmentFilteredComplaints.filter(c => 
         (c.status === 'Pending' || c.status === 'In-Progress') && c.deadline && (new Date(c.deadline) < now)
     ).length;
 
@@ -326,7 +362,7 @@ export default function AnalyticsPage() {
     ).length;
 
     return { avgResolutionTime, overdueComplaints, totalWorkforce };
-}, [selectedDept, filteredComplaints, allUsers]);
+}, [selectedDept, departmentFilteredComplaints, allUsers]);
 
 
   return (
@@ -348,7 +384,7 @@ export default function AnalyticsPage() {
             </CardDescription>
           </div>
            <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
-             <Select value={selectedDept} onValueChange={setSelectedDept}>
+             <Select value={selectedDept} onValueChange={(val) => { setSelectedDept(val); setStatusFilter("All"); }}>
                 <SelectTrigger className="w-full sm:w-[240px]">
                     <SelectValue placeholder="Select a department" />
                 </SelectTrigger>
@@ -424,6 +460,8 @@ export default function AnalyticsPage() {
                       layout="vertical"
                       margin={{ top: 5, right: 20, left: 10, bottom: 5 }}
                       accessibilityLayer
+                      onClick={handleDeptChartClick}
+                      className="cursor-pointer"
                     >
                       <CartesianGrid horizontal={false} />
                       <YAxis
@@ -435,6 +473,8 @@ export default function AnalyticsPage() {
                         tickFormatter={(value) => value.length > 15 ? `${value.substring(0, 15)}...` : value}
                         className="text-xs"
                         width={120}
+                        onClick={handleYAxisClick}
+                        cursor="pointer"
                       />
                       <XAxis type="number" hide stacked />
                       <ChartTooltip
@@ -458,7 +498,7 @@ export default function AnalyticsPage() {
                 )
               ) : (
                 // Department Specific View
-                filteredComplaints.length > 0 ? (
+                departmentFilteredComplaints.length > 0 ? (
                   <div className="space-y-6">
                     {departmentMetrics && (
                       <div className="grid gap-4 sm:grid-cols-3">
@@ -500,7 +540,12 @@ export default function AnalyticsPage() {
                           </CardHeader>
                           <CardContent>
                               <ChartContainer config={statusChartConfig} className="h-[300px] w-full">
-                                <BarChart data={statusBreakdownData} accessibilityLayer>
+                                <BarChart
+                                  data={statusBreakdownData}
+                                  accessibilityLayer
+                                  onClick={handleStatusChartClick}
+                                  className="cursor-pointer"
+                                >
                                   <CartesianGrid vertical={false} />
                                   <XAxis dataKey="name" tickLine={false} axisLine={false} tickMargin={8} className="text-xs" />
                                   <YAxis type="number" dataKey="complaints" allowDecimals={false} />
@@ -563,10 +608,24 @@ export default function AnalyticsPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2"><List className="h-5 w-5" /> Filtered Grievance Data</CardTitle>
-          <CardDescription>
-            The raw data corresponding to your current filter selections.
-          </CardDescription>
+          <div className="flex justify-between items-center">
+            <div>
+              <CardTitle className="flex items-center gap-2"><List className="h-5 w-5" /> Filtered Grievance Data</CardTitle>
+              <CardDescription>
+                The raw data corresponding to your current filter selections.
+              </CardDescription>
+            </div>
+            {statusFilter !== 'All' && (
+              <div className="flex items-center gap-2 text-sm">
+                <span className="text-muted-foreground">Active Filter:</span>
+                <Badge variant="secondary" className="text-base">{statusFilter}</Badge>
+                <Button variant="ghost" size="sm" onClick={() => setStatusFilter('All')} className="text-muted-foreground hover:text-foreground">
+                  <FilterX className="mr-2 h-4 w-4" />
+                  Clear
+                </Button>
+              </div>
+            )}
+          </div>
         </CardHeader>
         <CardContent>
           <div className="overflow-x-auto">
@@ -591,8 +650,8 @@ export default function AnalyticsPage() {
                       <TableCell colSpan={9}><Skeleton className="h-8 w-full" /></TableCell>
                     </TableRow>
                   ))
-                ) : filteredComplaints.length > 0 ? (
-                  filteredComplaints.map((c) => {
+                ) : tableFilteredComplaints.length > 0 ? (
+                  tableFilteredComplaints.map((c) => {
                     let isUrgent = false;
                     if (c.priority === 'High' && c.status === 'Pending' && c.deadline) {
                         try {
