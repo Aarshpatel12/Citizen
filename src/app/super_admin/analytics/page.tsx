@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils";
 // UI Components
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Loader2, BarChart2, Clock, AlertTriangle, Users, Tag, Calendar as CalendarIcon } from "lucide-react";
+import { Loader2, BarChart2, Clock, AlertTriangle, Users, Tag, Calendar as CalendarIcon, CalendarClock, CalendarDays, CalendarRange } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
@@ -83,6 +83,7 @@ export default function AnalyticsPage() {
   const [loadingData, setLoadingData] = useState(true);
   const [selectedDept, setSelectedDept] = useState<string>("All");
   const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined);
+  const [activePreset, setActivePreset] = useState<string | null>(null);
 
   // Data fetching for analytics
   useEffect(() => {
@@ -127,6 +128,7 @@ export default function AnalyticsPage() {
   }, [toast]);
   
   const setPreset = (preset: 'today' | 'last7' | 'last30' | 'thisMonth' | 'lastQuarter') => {
+    setActivePreset(preset);
     const now = new Date();
     switch (preset) {
         case 'today':
@@ -146,6 +148,11 @@ export default function AnalyticsPage() {
             setDateRange({ from: startOfQuarter(lastQ), to: endOfQuarter(lastQ) });
             break;
     }
+  };
+
+  const handleDateSelect = (range: DateRange | undefined) => {
+    setActivePreset(null);
+    setDateRange(range);
   };
 
 
@@ -339,14 +346,14 @@ export default function AnalyticsPage() {
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-auto p-0 flex" align="end">
-                  <div className="flex flex-col gap-2 border-r p-4">
-                    <h4 className="font-medium text-sm text-foreground px-2">Quick Select</h4>
+                  <div className="flex flex-col gap-1 border-r p-2">
+                    <h4 className="font-medium text-sm text-foreground px-2 py-1.5">Quick Select</h4>
                     <div className="grid grid-cols-1 gap-1">
-                        <Button variant="ghost" className="justify-start font-normal h-8 px-2" onClick={() => setPreset('today')}>Today</Button>
-                        <Button variant="ghost" className="justify-start font-normal h-8 px-2" onClick={() => setPreset('last7')}>Last 7 Days</Button>
-                        <Button variant="ghost" className="justify-start font-normal h-8 px-2" onClick={() => setPreset('last30')}>Last 30 Days</Button>
-                        <Button variant="ghost" className="justify-start font-normal h-8 px-2" onClick={() => setPreset('thisMonth')}>This Month</Button>
-                        <Button variant="ghost" className="justify-start font-normal h-8 px-2" onClick={() => setPreset('lastQuarter')}>Last Quarter</Button>
+                        <Button variant="ghost" className={cn("justify-start font-normal h-8 px-2", activePreset === 'today' && 'bg-muted font-semibold')} onClick={() => setPreset('today')}><CalendarClock className="mr-2 h-4 w-4 text-muted-foreground" />Today</Button>
+                        <Button variant="ghost" className={cn("justify-start font-normal h-8 px-2", activePreset === 'last7' && 'bg-muted font-semibold')} onClick={() => setPreset('last7')}><CalendarDays className="mr-2 h-4 w-4 text-muted-foreground" />Last 7 Days</Button>
+                        <Button variant="ghost" className={cn("justify-start font-normal h-8 px-2", activePreset === 'last30' && 'bg-muted font-semibold')} onClick={() => setPreset('last30')}><CalendarDays className="mr-2 h-4 w-4 text-muted-foreground" />Last 30 Days</Button>
+                        <Button variant="ghost" className={cn("justify-start font-normal h-8 px-2", activePreset === 'thisMonth' && 'bg-muted font-semibold')} onClick={() => setPreset('thisMonth')}><CalendarIcon className="mr-2 h-4 w-4 text-muted-foreground" />This Month</Button>
+                        <Button variant="ghost" className={cn("justify-start font-normal h-8 px-2", activePreset === 'lastQuarter' && 'bg-muted font-semibold')} onClick={() => setPreset('lastQuarter')}><CalendarRange className="mr-2 h-4 w-4 text-muted-foreground" />Last Quarter</Button>
                     </div>
                   </div>
                   <Calendar
@@ -354,7 +361,7 @@ export default function AnalyticsPage() {
                     mode="range"
                     defaultMonth={dateRange?.from}
                     selected={dateRange}
-                    onSelect={setDateRange}
+                    onSelect={handleDateSelect}
                     numberOfMonths={2}
                   />
                 </PopoverContent>
