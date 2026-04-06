@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { FileText, LayoutGrid, Loader2, LogOut, PanelLeft, PlusCircle, Settings, Shield } from "lucide-react";
+import { FileText, LayoutGrid, Loader2, LogOut, PanelLeft, PlusCircle, Settings, Shield, Bell, Search, Command } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 
@@ -113,13 +113,27 @@ export default function CitizenPortalLayout({ children }: { children: React.Reac
     }
   }, [authInitialized, firebaseUser, router, toast, userProfile]);
 
+  const getGreeting = () => {
+    const currentHour = new Date().getHours();
+    if (currentHour < 12) {
+      return "Good Morning";
+    } else if (currentHour < 17) {
+      return "Good Afternoon";
+    } else {
+      return "Good Evening";
+    }
+  };
+
   const getPageTitle = () => {
-    if (pathname.includes("/dashboard")) return "Dashboard";
+    if (pathname === "/citizen/dashboard" && userProfile) return `${getGreeting()}, ${userProfile.fullName.split(' ')[0]}! 👋`;
     if (pathname.includes("/complaints")) return "My Complaints";
     if (pathname.startsWith("/grievance/new")) return "Lodge New Complaint";
+    if (pathname.startsWith("/grievance/view")) return "Complaint Details";
+    if (pathname.startsWith("/grievance/edit")) return "Edit Complaint";
     if (pathname.includes("/settings")) return "Settings";
     return "CivicConnect";
   };
+
 
   const handleLogout = async () => {
     await auth.signOut();
@@ -174,59 +188,89 @@ export default function CitizenPortalLayout({ children }: { children: React.Reac
           </aside>
 
           <div className="flex flex-col sm:ml-16 w-full">
-            <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-4 border-b bg-background px-4 sm:px-6">
-              <div className="flex items-center gap-4">
-                <Sheet>
-                  <SheetTrigger asChild>
-                    <Button size="icon" variant="outline" className="sm:hidden">
-                      <PanelLeft className="h-5 w-5" />
-                      <span className="sr-only">Toggle Menu</span>
-                    </Button>
-                  </SheetTrigger>
-                  <SheetContent side="left" className="sm:max-w-xs bg-[#0B3D91] text-white border-r-0">
-                    <nav className="grid gap-2 text-base font-medium p-4">
-                       <Link
-                        href="/citizen/dashboard"
-                        className="group flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-full bg-primary text-lg font-semibold text-primary-foreground mb-4"
-                      >
-                        <Shield className="h-5 w-5 transition-all group-hover:scale-110" />
-                        <span className="sr-only">CivicConnect</span>
-                      </Link>
-                      <MobileNavLink href="/citizen/dashboard" icon={LayoutGrid} label="Dashboard" />
-                      <MobileNavLink href="/citizen/complaints" icon={FileText} label="My Complaints" />
-                      <MobileNavLink href="/grievance/new" icon={PlusCircle} label="New Complaint" />
-                      <MobileNavLink href="/citizen/settings" icon={Settings} label="Settings" />
-                    </nav>
-                  </SheetContent>
-                </Sheet>
-                <h1 className="text-lg font-semibold md:text-xl">{getPageTitle()}</h1>
-              </div>
+            <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-white/10 bg-gradient-to-r from-indigo-500 via-purple-500 to-teal-500 px-4 text-primary-foreground shadow-lg sm:px-6">
+                <div className="flex items-center gap-4">
+                  <Sheet>
+                    <SheetTrigger asChild>
+                      <Button size="icon" variant="ghost" className="sm:hidden text-white hover:bg-white/20 hover:text-white">
+                        <PanelLeft className="h-5 w-5" />
+                        <span className="sr-only">Toggle Menu</span>
+                      </Button>
+                    </SheetTrigger>
+                    <SheetContent side="left" className="sm:max-w-xs bg-[#0B3D91] text-white border-r-0">
+                      <nav className="grid gap-2 text-base font-medium p-4">
+                         <Link
+                          href="/citizen/dashboard"
+                          className="group flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-full bg-primary text-lg font-semibold text-primary-foreground mb-4"
+                        >
+                          <Shield className="h-5 w-5 transition-all group-hover:scale-110" />
+                          <span className="sr-only">CivicConnect</span>
+                        </Link>
+                        <MobileNavLink href="/citizen/dashboard" icon={LayoutGrid} label="Dashboard" />
+                        <MobileNavLink href="/citizen/complaints" icon={FileText} label="My Complaints" />
+                        <MobileNavLink href="/grievance/new" icon={PlusCircle} label="New Complaint" />
+                        <MobileNavLink href="/citizen/settings" icon={Settings} label="Settings" />
+                      </nav>
+                    </SheetContent>
+                  </Sheet>
+                  <h1 className="text-xl font-semibold md:text-2xl tracking-tight">{getPageTitle()}</h1>
+                </div>
 
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="secondary" size="icon" className="rounded-full">
-                    <Avatar>
-                      <AvatarImage src={firebaseUser?.photoURL ?? undefined} alt={userProfile.fullName} />
-                      <AvatarFallback>{getInitials(userProfile.fullName)}</AvatarFallback>
-                    </Avatar>
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuLabel>
-                    <div className="flex flex-col space-y-1">
-                      <p className="text-sm font-medium leading-none">{userProfile.fullName}</p>
-                      <p className="text-xs leading-none text-muted-foreground">{userProfile.email}</p>
-                    </div>
-                  </DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem asChild><Link href="/citizen/settings" className="flex items-center cursor-pointer"><Settings className="mr-2 h-4 w-4" />Settings</Link></DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={handleLogout} className="cursor-pointer">
-                    <LogOut className="mr-2 h-4 w-4" />
-                    Logout
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+                <div className="flex items-center gap-2 md:gap-4">
+                    <Button variant="outline" className="hidden h-9 items-center gap-2 bg-white/10 border-white/20 text-white hover:bg-white/20 hover:text-white rounded-lg px-3 py-2 text-sm md:flex">
+                        <Search className="h-4 w-4" />
+                        <span className="text-white/80">Search...</span>
+                        <kbd className="ml-4 pointer-events-none inline-flex h-5 select-none items-center gap-1 rounded border border-white/20 bg-white/10 px-1.5 font-mono text-[10px] font-medium text-white/80">
+                            <Command className="h-2.5 w-2.5" />K
+                        </kbd>
+                    </Button>
+                    
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <Button variant="ghost" size="icon" className="relative rounded-full text-white hover:bg-white/20">
+                            <Bell className="h-5 w-5" />
+                            <span className="absolute top-1.5 right-1.5 flex h-2.5 w-2.5">
+                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                                <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
+                            </span>
+                            </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>Notifications</TooltipContent>
+                    </Tooltip>
+                    
+                    <Button asChild size="sm" className="hidden md:flex bg-gradient-to-r from-pink-500 to-orange-400 text-white hover:opacity-90 transition-opacity shadow-lg rounded-full">
+                        <Link href="/grievance/new">
+                            <PlusCircle className="mr-2 h-4 w-4" />
+                            New
+                        </Link>
+                    </Button>
+                
+                    <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon" className="rounded-full ring-2 ring-offset-2 ring-offset-indigo-500 ring-white/50 hover:bg-white/20">
+                            <Avatar>
+                            <AvatarImage src={firebaseUser?.photoURL ?? undefined} alt={userProfile.fullName} />
+                            <AvatarFallback className="bg-indigo-900/50 text-white">{getInitials(userProfile.fullName)}</AvatarFallback>
+                            </Avatar>
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="mt-2">
+                        <DropdownMenuLabel>
+                        <div className="flex flex-col space-y-1">
+                            <p className="text-sm font-medium leading-none">{userProfile.fullName}</p>
+                            <p className="text-xs leading-none text-muted-foreground">{userProfile.email}</p>
+                        </div>
+                        </DropdownMenuLabel>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem asChild><Link href="/citizen/settings" className="flex items-center cursor-pointer"><Settings className="mr-2 h-4 w-4" />Settings</Link></DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onClick={handleLogout} className="cursor-pointer text-red-500 focus:bg-red-50 focus:text-red-600">
+                        <LogOut className="mr-2 h-4 w-4" />
+                        Logout
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                    </DropdownMenu>
+                </div>
             </header>
 
             <main className="flex-1 p-4 sm:p-6 bg-muted/40">
