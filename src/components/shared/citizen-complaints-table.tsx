@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useEffect, useState, useMemo } from "react";
@@ -24,7 +25,20 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 
 // Icons
-import { MoreHorizontal, Search, Filter, AlertTriangle, FileText, Trash2, Edit, ListFilter } from "lucide-react";
+import { 
+  MoreHorizontal, 
+  Search, 
+  ListFilter, 
+  AlertTriangle, 
+  FileText, 
+  Trash2, 
+  Edit,
+  Clock,
+  Loader2,
+  CheckCircle2,
+  XCircle,
+  Inbox
+} from "lucide-react";
 
 interface Complaint {
   id: string;
@@ -36,12 +50,25 @@ interface Complaint {
   priority?: "High" | "Medium" | "Low";
 }
 
-const statusColors: Record<Complaint["status"], string> = {
-  Pending: "bg-amber-100 text-amber-800 border-amber-200 hover:bg-amber-200",
-  "In-Progress": "bg-blue-100 text-blue-800 border-blue-200 hover:bg-blue-200",
-  Resolved: "bg-green-100 text-green-800 border-green-200 hover:bg-green-200",
-  Rejected: "bg-red-100 text-red-800 border-red-200 hover:bg-red-200",
+const statusStyles: Record<Complaint["status"], { badge: string; icon: React.ReactNode }> = {
+  Pending: {
+    badge: "border-transparent bg-amber-500 text-amber-950 hover:bg-amber-500/80",
+    icon: <Clock className="h-3.5 w-3.5" />
+  },
+  "In-Progress": {
+    badge: "border-transparent bg-sky-500 text-sky-950 hover:bg-sky-500/80",
+    icon: <Loader2 className="h-3.5 w-3.5 animate-spin" />
+  },
+  Resolved: {
+    badge: "border-transparent bg-green-600 text-white hover:bg-green-600/80",
+    icon: <CheckCircle2 className="h-3.5 w-3.5" />
+  },
+  Rejected: {
+    badge: "border-transparent bg-rose-600 text-white hover:bg-rose-600/80",
+    icon: <XCircle className="h-3.5 w-3.5" />
+  },
 };
+
 
 export function CitizenComplaintsTable() {
   const [complaints, setComplaints] = useState<Complaint[]>([]);
@@ -100,83 +127,91 @@ export function CitizenComplaintsTable() {
   };
 
   const renderSkeleton = () => (
-    <TableRow>
-      <TableCell colSpan={6}>
-        <div className="space-y-4">
-          <Skeleton className="h-8 w-full" />
-          <Skeleton className="h-8 w-full" />
-          <Skeleton className="h-8 w-full" />
-        </div>
-      </TableCell>
-    </TableRow>
+    Array.from({ length: 3 }).map((_, index) => (
+      <TableRow key={index}>
+        <TableCell colSpan={6} className="p-0">
+            <div className="flex items-center gap-4 p-4">
+                <Skeleton className="h-6 w-24" />
+                <Skeleton className="h-6 w-32" />
+                <Skeleton className="h-6 w-28" />
+                <Skeleton className="h-6 w-24" />
+                <Skeleton className="h-6 w-24" />
+                <Skeleton className="h-6 w-16 ml-auto" />
+            </div>
+        </TableCell>
+      </TableRow>
+    ))
   );
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>My Grievances</CardTitle>
-        <CardDescription>A list of all grievances you have lodged.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <div className="flex items-center justify-between gap-4 mb-6">
-          <div className="relative w-full max-w-sm">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Search by Complaint No."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-10"
-            />
-          </div>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" className="ml-auto">
-                <ListFilter className="mr-2 h-4 w-4" />
-                Filter by Status
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuLabel>Filter by Status</DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <DropdownMenuCheckboxItem
-                checked={statusFilter === "All"}
-                onCheckedChange={() => setStatusFilter("All")}
-              >
-                All
-              </DropdownMenuCheckboxItem>
-              <DropdownMenuCheckboxItem
-                checked={statusFilter === "Pending"}
-                onCheckedChange={() => setStatusFilter("Pending")}
-              >
-                Pending
-              </DropdownMenuCheckboxItem>
-              <DropdownMenuCheckboxItem
-                checked={statusFilter === "In-Progress"}
-                onCheckedChange={() => setStatusFilter("In-Progress")}
-              >
-                In-Progress
-              </DropdownMenuCheckboxItem>
-              <DropdownMenuCheckboxItem
-                checked={statusFilter === "Resolved"}
-                onCheckedChange={() => setStatusFilter("Resolved")}
-              >
-                Resolved
-              </DropdownMenuCheckboxItem>
-               <DropdownMenuCheckboxItem
-                checked={statusFilter === "Rejected"}
-                onCheckedChange={() => setStatusFilter("Rejected")}
-              >
-                Rejected
-              </DropdownMenuCheckboxItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+    <Card className="shadow-lg border-primary/10 hover:shadow-xl transition-shadow duration-300">
+      <CardHeader className="border-b border-primary/5">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center sm:justify-between gap-4">
+            <div>
+                <CardTitle>My Grievances</CardTitle>
+                <CardDescription>A real-time list of all grievances you have lodged.</CardDescription>
+            </div>
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              <div className="relative w-full sm:max-w-xs">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="Search by Complaint No."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="pl-10 bg-background"
+                />
+              </div>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" className="ml-auto">
+                    <ListFilter className="mr-2 h-4 w-4" />
+                    Filter
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuLabel>Filter by Status</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuCheckboxItem
+                    checked={statusFilter === "All"}
+                    onCheckedChange={() => setStatusFilter("All")}
+                  >
+                    All
+                  </DropdownMenuCheckboxItem>
+                  <DropdownMenuCheckboxItem
+                    checked={statusFilter === "Pending"}
+                    onCheckedChange={() => setStatusFilter("Pending")}
+                  >
+                    Pending
+                  </DropdownMenuCheckboxItem>
+                  <DropdownMenuCheckboxItem
+                    checked={statusFilter === "In-Progress"}
+                    onCheckedChange={() => setStatusFilter("In-Progress")}
+                  >
+                    In-Progress
+                  </DropdownMenuCheckboxItem>
+                  <DropdownMenuCheckboxItem
+                    checked={statusFilter === "Resolved"}
+                    onCheckedChange={() => setStatusFilter("Resolved")}
+                  >
+                    Resolved
+                  </DropdownMenuCheckboxItem>
+                  <DropdownMenuCheckboxItem
+                    checked={statusFilter === "Rejected"}
+                    onCheckedChange={() => setStatusFilter("Rejected")}
+                  >
+                    Rejected
+                  </DropdownMenuCheckboxItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
         </div>
-
-        <div className="rounded-md border">
+      </CardHeader>
+      <CardContent className="p-0">
+        <div className="overflow-x-auto">
           <Table>
-            <TableHeader>
+            <TableHeader className="bg-muted/50">
               <TableRow>
-                <TableHead>Complaint No.</TableHead>
+                <TableHead className="w-[180px]">Complaint No.</TableHead>
                 <TableHead>Department</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Submission Date</TableHead>
@@ -189,21 +224,22 @@ export function CitizenComplaintsTable() {
                 renderSkeleton()
               ) : filteredComplaints.length > 0 ? (
                 filteredComplaints.map((complaint) => (
-                  <TableRow key={complaint.id} className="hover:bg-muted/50">
-                    <TableCell className="font-medium">
+                  <TableRow key={complaint.id} className="hover:bg-primary/5 transition-colors duration-200">
+                    <TableCell className="font-semibold text-primary">
                       <div className="flex items-center gap-2">
-                        {complaint.priority === 'High' && <AlertTriangle className="h-4 w-4 text-destructive" />}
-                        {complaint.applicationNumber}
+                        {complaint.priority === 'High' && <AlertTriangle className="h-4 w-4 text-destructive" title="High Priority" />}
+                        <span>{complaint.applicationNumber}</span>
                       </div>
                     </TableCell>
-                    <TableCell>{complaint.category}</TableCell>
+                    <TableCell className="font-medium text-foreground/80">{complaint.category}</TableCell>
                     <TableCell>
-                      <Badge variant="outline" className={statusColors[complaint.status]}>
-                        {complaint.status}
+                      <Badge className={`${statusStyles[complaint.status].badge} gap-1.5 pl-2 pr-3`}>
+                        {statusStyles[complaint.status].icon}
+                        <span className="font-medium">{complaint.status}</span>
                       </Badge>
                     </TableCell>
-                    <TableCell>{formatDate(complaint.createdAt)}</TableCell>
-                    <TableCell>{formatDate(complaint.updatedAt)}</TableCell>
+                    <TableCell className="text-muted-foreground">{formatDate(complaint.createdAt)}</TableCell>
+                    <TableCell className="text-muted-foreground">{formatDate(complaint.updatedAt)}</TableCell>
                     <TableCell className="text-right">
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
@@ -225,7 +261,7 @@ export function CitizenComplaintsTable() {
                           <DropdownMenuSeparator />
                           <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive">
                             <Trash2 className="mr-2 h-4 w-4" />
-                            <span>Delete</span>
+                            <span>Withdraw</span>
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
@@ -234,8 +270,16 @@ export function CitizenComplaintsTable() {
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={6} className="h-24 text-center">
-                    No complaints found.
+                  <TableCell colSpan={6} className="h-48 text-center">
+                    <div className="flex flex-col items-center justify-center gap-4">
+                      <Inbox className="h-12 w-12 text-muted-foreground" />
+                      <div className="space-y-1">
+                        <h3 className="font-semibold">No complaints found.</h3>
+                        <p className="text-sm text-muted-foreground">
+                            {statusFilter === 'All' ? "You haven't lodged any grievances yet." : `No complaints with status "${statusFilter}".`}
+                        </p>
+                      </div>
+                    </div>
                   </TableCell>
                 </TableRow>
               )}
