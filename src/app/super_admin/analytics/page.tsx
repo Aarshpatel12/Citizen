@@ -4,7 +4,18 @@ import { useEffect, useState, useMemo } from "react";
 import { onSnapshot, collection, Timestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
 import { useToast } from "@/hooks/use-toast";
-import { formatDistanceStrict, format } from "date-fns";
+import {
+  formatDistanceStrict,
+  format,
+  subDays,
+  startOfToday,
+  endOfToday,
+  startOfMonth,
+  endOfMonth,
+  startOfQuarter,
+  endOfQuarter,
+  subQuarters,
+} from "date-fns";
 import { DateRange } from "react-day-picker";
 import { cn } from "@/lib/utils";
 
@@ -114,6 +125,29 @@ export default function AnalyticsPage() {
         usersUnsubscribe();
     }
   }, [toast]);
+  
+  const setPreset = (preset: 'today' | 'last7' | 'last30' | 'thisMonth' | 'lastQuarter') => {
+    const now = new Date();
+    switch (preset) {
+        case 'today':
+            setDateRange({ from: startOfToday(), to: endOfToday() });
+            break;
+        case 'last7':
+            setDateRange({ from: subDays(now, 6), to: endOfToday() });
+            break;
+        case 'last30':
+            setDateRange({ from: subDays(now, 29), to: endOfToday() });
+            break;
+        case 'thisMonth':
+            setDateRange({ from: startOfMonth(now), to: endOfMonth(now) });
+            break;
+        case 'lastQuarter':
+            const lastQ = subQuarters(now, 1);
+            setDateRange({ from: startOfQuarter(lastQ), to: endOfQuarter(lastQ) });
+            break;
+    }
+  };
+
 
   // Memoized list of unique departments for the selector
   const departments = useMemo(() => {
@@ -304,7 +338,17 @@ export default function AnalyticsPage() {
                     )}
                   </Button>
                 </PopoverTrigger>
-                <PopoverContent className="w-auto p-0" align="end">
+                <PopoverContent className="w-auto p-0 flex" align="end">
+                  <div className="flex flex-col gap-2 border-r p-4">
+                    <h4 className="font-medium text-sm text-foreground px-2">Quick Select</h4>
+                    <div className="grid grid-cols-1 gap-1">
+                        <Button variant="ghost" className="justify-start font-normal h-8 px-2" onClick={() => setPreset('today')}>Today</Button>
+                        <Button variant="ghost" className="justify-start font-normal h-8 px-2" onClick={() => setPreset('last7')}>Last 7 Days</Button>
+                        <Button variant="ghost" className="justify-start font-normal h-8 px-2" onClick={() => setPreset('last30')}>Last 30 Days</Button>
+                        <Button variant="ghost" className="justify-start font-normal h-8 px-2" onClick={() => setPreset('thisMonth')}>This Month</Button>
+                        <Button variant="ghost" className="justify-start font-normal h-8 px-2" onClick={() => setPreset('lastQuarter')}>Last Quarter</Button>
+                    </div>
+                  </div>
                   <Calendar
                     initialFocus
                     mode="range"
