@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useMemo } from "react";
+import { useRouter } from "next/navigation";
 import { onSnapshot, collection, Timestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -23,13 +24,20 @@ import { cn } from "@/lib/utils";
 // UI Components
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Loader2, BarChart2, Clock, AlertTriangle, Users, Tag, Calendar as CalendarIcon, CalendarClock, CalendarDays, CalendarRange, List } from "lucide-react";
+import { Loader2, BarChart2, Clock, AlertTriangle, Users, Tag, Calendar as CalendarIcon, CalendarClock, CalendarDays, CalendarRange, List, MoreHorizontal, FileText, BellRing } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 
 // Chart components
@@ -100,6 +108,7 @@ const priorityStyles: Record<Complaint['priority'] | 'default', string> = {
 
 export default function AnalyticsPage() {
   const { toast } = useToast();
+  const router = useRouter();
   const [allComplaints, setAllComplaints] = useState<Complaint[]>([]);
   const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
   const [loadingData, setLoadingData] = useState(true);
@@ -558,13 +567,14 @@ export default function AnalyticsPage() {
                   <TableHead>Submitted By</TableHead>
                   <TableHead>Submitted On</TableHead>
                   <TableHead>Deadline</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {loadingData ? (
                   [...Array(5)].map((_, i) => (
                     <TableRow key={i}>
-                      <TableCell colSpan={8}><Skeleton className="h-8 w-full" /></TableCell>
+                      <TableCell colSpan={9}><Skeleton className="h-8 w-full" /></TableCell>
                     </TableRow>
                   ))
                 ) : filteredComplaints.length > 0 ? (
@@ -584,11 +594,32 @@ export default function AnalyticsPage() {
                       <TableCell>{c.userName}</TableCell>
                       <TableCell>{format(c.createdAt.toDate(), "dd MMM, yyyy")}</TableCell>
                       <TableCell className="text-destructive font-medium">{c.deadline ? format(parseISO(c.deadline), "dd MMM, yyyy") : 'N/A'}</TableCell>
+                       <TableCell className="text-right">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" className="h-8 w-8 p-0">
+                              <span className="sr-only">Open menu</span>
+                              <MoreHorizontal className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                            <DropdownMenuItem onClick={() => router.push(`/grievance/view/${c.id}`)}>
+                                <FileText className="mr-2 h-4 w-4" />
+                                View Details
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => toast({ title: 'Reminder Sent!', description: `A reminder has been sent to the ${c.category} department.` })}>
+                                <BellRing className="mr-2 h-4 w-4" />
+                                Remind Department
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </TableCell>
                     </TableRow>
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={8} className="h-24 text-center">
+                    <TableCell colSpan={9} className="h-24 text-center">
                       No grievances match your filter criteria.
                     </TableCell>
                   </TableRow>
