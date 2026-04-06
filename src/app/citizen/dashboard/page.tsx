@@ -48,16 +48,16 @@ const departmentChartConfig = {
   complaints: {
     label: "Complaints",
   },
-  Water: { label: "Water", color: "hsl(var(--chart-1))" },
-  Electricity: { label: "Electricity", color: "hsl(var(--chart-2))" },
-  Roads: { label: "Roads", color: "hsl(var(--chart-3))" },
-  Sanitation: { label: "Sanitation", color: "hsl(var(--chart-4))" },
-  "Health Department": { label: "Health", color: "hsl(var(--chart-5))" },
-  "Education Department": { label: "Education", color: "hsl(var(--chart-1))" },
-  "Transport Department": { label: "Transport", color: "hsl(var(--chart-2))" },
-  "Revenue Department": { label: "Revenue", color: "hsl(var(--chart-3))" },
-  "Public Works Department": { label: "PWD", color: "hsl(var(--chart-4))" },
-  Other: { label: "Other", color: "hsl(var(--secondary))" },
+  Water: { label: "Water" },
+  Electricity: { label: "Electricity" },
+  Roads: { label: "Roads" },
+  Sanitation: { label: "Sanitation" },
+  "Health Department": { label: "Health" },
+  "Education Department": { label: "Education" },
+  "Transport Department": { label: "Transport" },
+  "Revenue Department": { label: "Revenue" },
+  "Public Works Department": { label: "PWD" },
+  Other: { label: "Other" },
 } satisfies ChartConfig;
 
 
@@ -138,12 +138,36 @@ export default function CitizenDashboardPage() {
   }, [firebaseUser]);
 
   const departmentChartData = useMemo(() => {
-    const counts = complaints.reduce((acc, complaint) => {
-      acc[complaint.category] = (acc[complaint.category] || 0) + 1;
+    const complaintsByDept = complaints.reduce((acc, complaint) => {
+      if (!acc[complaint.category]) {
+        acc[complaint.category] = [];
+      }
+      acc[complaint.category].push(complaint);
       return acc;
-    }, {} as Record<string, number>);
+    }, {} as Record<string, Complaint[]>);
 
-    return Object.entries(counts).map(([name, count]) => ({ name, complaints: count }));
+    const now = new Date();
+
+    return Object.entries(complaintsByDept).map(([name, deptComplaints]) => {
+      let fill = "hsl(var(--chart-4))"; // Green by default (all issues resolved/closed)
+      
+      const hasPendingOrInProgress = deptComplaints.some(c => c.status === 'Pending' || c.status === 'In-Progress');
+      const hasOverdue = deptComplaints.some(c => 
+        (c.status === 'Pending' || c.status === 'In-Progress') && c.deadline && (new Date(c.deadline) < now)
+      );
+
+      if (hasOverdue) {
+        fill = "hsl(var(--destructive))"; // Red for overdue
+      } else if (hasPendingOrInProgress) {
+        fill = "hsl(var(--chart-5))"; // Yellow for pending but not overdue
+      }
+
+      return {
+        name,
+        complaints: deptComplaints.length,
+        fill,
+      };
+    });
   }, [complaints]);
 
   const statusChartData = useMemo(() => {
@@ -236,8 +260,8 @@ export default function CitizenDashboardPage() {
                                 content={<ChartTooltipContent indicator="dot" />}
                             />
                             <Bar dataKey="complaints" radius={[4, 4, 0, 0]}>
-                                {departmentChartData.map((entry) => (
-                                    <Cell key={`cell-${entry.name}`} fill={(departmentChartConfig[entry.name as keyof typeof departmentChartConfig] || departmentChartConfig.Other).color} />
+                                {departmentChartData.map((entry, index) => (
+                                    <Cell key={`cell-${index}`} fill={entry.fill} />
                                 ))}
                             </Bar>
                         </BarChart>
