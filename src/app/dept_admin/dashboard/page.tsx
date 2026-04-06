@@ -8,7 +8,7 @@ import dynamic from 'next/dynamic';
 import { collection, query, where, Timestamp, updateDoc, serverTimestamp, doc, getDocs } from "firebase/firestore";
 import { getStorage, ref as storageRef, uploadString, getDownloadURL } from "firebase/storage";
 import { db, storage } from "@/lib/firebase/client";
-import { format, parseISO } from "date-fns";
+import { format, parseISO, subDays, eachDayOfInterval, isSameDay } from "date-fns";
 import { cn } from "@/lib/utils";
 
 // UI Components
@@ -37,6 +37,15 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAppPortal } from "@/contexts/AppPortalContext";
 import type { Complaint } from "@/lib/types";
 
+// Chart Components
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+  type ChartConfig,
+} from "@/components/ui/chart";
+
 // Dynamic import for Map component
 const ComplaintMap = dynamic(() => import('@/components/shared/complaint-map'), {
   ssr: false,
@@ -57,6 +66,14 @@ const grievanceCategories = [
   "Education Department", "Transport Department", "Revenue Department",
   "Public Works Department", "Other"
 ];
+
+const resolutionChartConfig = {
+  resolved: {
+    label: "Resolved",
+    color: "hsl(var(--chart-4))",
+  },
+} satisfies ChartConfig;
+
 
 export default function DepartmentDashboard() {
   const router = useRouter();
@@ -174,6 +191,30 @@ export default function DepartmentDashboard() {
       return true;
     });
   }, [complaints, searchTerm, statusFilter, priorityFilter, dateFilter]);
+
+  const resolutionChartData = useMemo(() => {
+    const today = new Date();
+    const last7Days = eachDayOfInterval({
+      start: subDays(today, 6),
+      end: today,
+    });
+
+    const resolvedComplaints = complaints.filter(c => c.status === 'Resolved');
+
+    return last7Days.map(day => {
+      const dailyResolved = resolvedComplaints.filter(c => {
+        // A complaint is considered resolved on the day its status was last updated to 'Resolved'.
+        const resolvedDate = c.updatedAt.toDate(); 
+        return isSameDay(resolvedDate, day);
+      }).length;
+      
+      return {
+        date: format(day, 'EEE'), // Format as 'Mon', 'Tue', etc.
+        resolved: dailyResolved,
+      };
+    });
+  }, [complaints]);
+
 
   const handleUpdateStatusClick = (complaint: Complaint) => {
     setSelectedComplaint(complaint);
@@ -404,6 +445,44 @@ export default function DepartmentDashboard() {
             </Card>
         </div>
 
+        {/* Analytics Charts */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <Card>
+                <CardHeader>
+                    <CardTitle>Weekly Resolution Activity</CardTitle>
+                    <CardDescription>Complaints resolved per day over the last 7 days.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <ChartContainer config={resolutionChartConfig} className="h-[250px] w-full">
+                        <BarChart data={resolutionChartData} accessibilityLayer>
+                            <CartesianGrid vertical={false} />
+                            <XAxis
+                                dataKey="date"
+                                tickLine={false}
+                                axisLine={false}
+                                tickMargin={8}
+                            />
+                            <YAxis
+                                tickLine={false}
+                                axisLine={false}
+                                tickMargin={8}
+                                allowDecimals={false}
+                            />
+                            <ChartTooltip
+                                cursor={false}
+                                content={<ChartTooltipContent hideIndicator />}
+                            />
+                            <Bar dataKey="resolved" fill="var(--color-resolved)" radius={4} />
+                        </BarChart>
+                    </ChartContainer>
+                </CardContent>
+            </Card>
+             <Card className="flex flex-col items-center justify-center p-6 bg-muted/50 border-dashed">
+                <CardTitle className="text-lg text-muted-foreground">More Analytics Coming Soon</CardTitle>
+            </Card>
+        </div>
+
+
         {/* Complaints Table & Map */}
         <Tabs defaultValue="list" value={activeTab} onValueChange={setActiveTab}>
           <div className="flex justify-between items-center mb-4">
@@ -566,7 +645,7 @@ export default function DepartmentDashboard() {
                 </DialogHeader>
                 <div className="grid gap-6 py-4">
                     <div className="grid grid-cols-4 items-center gap-4">
-                        <label htmlFor="status-select" className="text-right">Status</label>
+                        <Label htmlFor="status-select" className="text-right">Status</Label>
                         <Select value={newStatus} onValueChange={(value) => setNewStatus(value as Complaint['status'])}>
                             <SelectTrigger id="status-select" className="col-span-3">
                                 <SelectValue placeholder="Select new status" />
@@ -580,7 +659,7 @@ export default function DepartmentDashboard() {
                         </Select>
                     </div>
                     <div className="grid grid-cols-4 items-start gap-4">
-                        <label htmlFor="remarks" className="text-right pt-2">Remarks</label>
+                        <Label htmlFor="remarks" className="text-right pt-2">Remarks</Label>
                         <Textarea id="remarks" value={departmentRemarks} onChange={(e) => setDepartmentRemarks(e.target.value)} className="col-span-3" placeholder="Add optional remarks for the citizen..."/>
                     </div>
 
@@ -590,14 +669,14 @@ export default function DepartmentDashboard() {
                             <div className="space-y-4">
                                 <h4 className="font-medium text-center">Proof of Resolution</h4>
                                 <div className="grid items-start gap-4">
-                                    <label htmlFor="resolution-summary">Resolution Summary</label>
+                                    <Label htmlFor="resolution-summary">Resolution Summary</Label>
                                     <Textarea id="resolution-summary" value={resolutionSummary} onChange={(e) => setResolutionSummary(e.target.value)} placeholder="Describe how the issue was resolved..."/>
                                 </div>
                                 <div className="flex items-center justify-center text-sm text-muted-foreground">
                                     <Separator className="flex-1" /> <span className="mx-2">OR</span> <Separator className="flex-1" />
                                 </div>
                                 <div className="space-y-2">
-                                    <label>Resolution Photo</label>
+                                    <Label>Resolution Photo</Label>
                                     <Input
                                         ref={photoInputRef}
                                         type="file"
@@ -695,5 +774,7 @@ export default function DepartmentDashboard() {
     </>
   );
 }
+
+    
 
     

@@ -1,3 +1,4 @@
+
 import { Timestamp } from "firebase/firestore";
 
 export interface Complaint {
@@ -9,6 +10,7 @@ export interface Complaint {
   category: string;
   status: "Pending" | "In-Progress" | "Resolved" | "Rejected" | "Re-assignment Requested";
   createdAt: Timestamp;
+  updatedAt: Timestamp;
   priority?: "High" | "Medium" | "Low";
   deadline?: string;
   departmentRemarks?: string;
@@ -20,3 +22,5 @@ export interface Complaint {
   reassignmentRemarks?: string;
   coordinates?: { lat: number; lng: number; };
 }
+
+    
