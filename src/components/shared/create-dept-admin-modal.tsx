@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useTransition } from "react";
@@ -28,7 +27,7 @@ import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, For
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, PlusCircle } from "lucide-react";
+import { Loader2, PlusCircle, Eye, EyeOff } from "lucide-react";
 
 
 const formSchema = z.object({
@@ -52,6 +51,7 @@ export function CreateDeptAdminModal() {
   const { toast } = useToast();
   const [isOpen, setIsOpen] = useState(false);
   const [isSubmitting, startSubmitting] = useTransition();
+  const [showPassword, setShowPassword] = useState(false);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -100,8 +100,7 @@ export function CreateDeptAdminModal() {
           description: `Dept. Admin for ${values.assignedDepartment} has been created.`,
         });
 
-        form.reset();
-        setIsOpen(false);
+        handleOpenChange(false);
 
       } catch (error: any) {
         console.error("Error creating department admin:", error);
@@ -122,8 +121,16 @@ export function CreateDeptAdminModal() {
     });
   }
 
+  const handleOpenChange = (open: boolean) => {
+    if (!open) {
+      form.reset();
+      setShowPassword(false);
+    }
+    setIsOpen(open);
+  }
+
   return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+    <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
         <Button>
           <PlusCircle className="mr-2 h-4 w-4" />
@@ -207,7 +214,19 @@ export function CreateDeptAdminModal() {
                 <FormItem>
                   <FormLabel>Initial Password</FormLabel>
                   <FormControl>
-                    <Input type="password" {...field} />
+                    <div className="relative">
+                      <Input type={showPassword ? "text" : "password"} {...field} />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7"
+                        onClick={() => setShowPassword((prev) => !prev)}
+                      >
+                        {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                        <span className="sr-only">Toggle password visibility</span>
+                      </Button>
+                    </div>
                   </FormControl>
                    <FormDescription>
                     The new admin should change this on their first login.
@@ -217,7 +236,7 @@ export function CreateDeptAdminModal() {
               )}
             />
              <DialogFooter className="pt-4">
-                <Button type="button" variant="ghost" onClick={() => setIsOpen(false)} disabled={isSubmitting}>
+                <Button type="button" variant="ghost" onClick={() => handleOpenChange(false)} disabled={isSubmitting}>
                     Cancel
                 </Button>
                 <Button type="submit" disabled={isSubmitting}>
