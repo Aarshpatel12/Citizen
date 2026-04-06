@@ -1,9 +1,41 @@
+
 rules_version = '2';
 service cloud.firestore {
+  // Helper function to check if the user is a super admin.
+  function isSuperAdmin() {
+    return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'super_admin';
+  }
+
   match /databases/{database}/documents {
     match /users/{userId} {
-      // A user can read or write to their own document
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+      // Allow user to create their own profile, or a super admin to create a dept_admin
+      allow create: if request.auth != null && (
+        (request.auth.uid == userId && request.resource.data.uid == request.auth.uid) ||
+        (isSuperAdmin() && request.resource.data.role == 'dept_admin')
+      );
+
+      // A user can read their own document. A super admin can read any user document.
+      allow read: if (request.auth != null && request.auth.uid == userId) || isSuperAdmin();
+      
+      // A user can update their own document. A super admin can also update any document.
+      allow update: if (request.auth != null && request.auth.uid == userId) || isSuperAdmin();
+
+      // Only a user can delete their own document. Super admins cannot delete users from the client.
+      allow delete: if request.auth != null && request.auth.uid == userId;
+    }
+    
+    match /complaints/{complaintId} {
+      // Any authenticated user can create a complaint, as long as they are the owner.
+      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+      
+      // The user who created it or a super admin can read it.
+      allow read: if (request.auth != null && resource.data.userId == request.auth.uid) || isSuperAdmin();
+      
+      // User can update their own complaint only if its status is 'Pending'.
+      allow update: if request.auth != null && resource.data.userId == request.auth.uid && resource.data.status == 'Pending';
+      
+      // User can withdraw (delete) their own complaint only if its status is 'Pending'.
+      allow delete: if request.auth != null && resource.data.userId == request.auth.uid && resource.data.status == 'Pending';
     }
   }
 }

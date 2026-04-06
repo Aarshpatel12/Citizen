@@ -11,10 +11,11 @@ import { auth, db } from "@/lib/firebase/client";
 import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Loader2, Users, Shield, FileText, CheckCircle, PlusCircle } from "lucide-react";
+import { Loader2, Users, Shield, FileText, CheckCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { CreateDeptAdminModal } from "@/components/shared/create-dept-admin-modal";
 
 
 interface UserProfile {
@@ -149,10 +150,7 @@ export default function SuperAdminDashboard() {
                     <CardTitle>Department Admin Management</CardTitle>
                     <CardDescription>Create and manage accounts for nodal officers.</CardDescription>
                 </div>
-                <Button>
-                    <PlusCircle className="mr-2 h-4 w-4" />
-                    Create Dept. Admin
-                </Button>
+                <CreateDeptAdminModal />
             </div>
             </CardHeader>
             <CardContent>
