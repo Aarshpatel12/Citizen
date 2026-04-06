@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState, useMemo } from "react";
@@ -11,7 +10,7 @@ import { formatDistanceToNow } from "date-fns";
 // UI Components
 import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Loader2, Users, Shield, FileText, CheckCircle, BarChart2, Rss, UserPlus, FilePlus } from "lucide-react";
+import { Loader2, Users, Shield, FileText, CheckCircle, BarChart2, Rss, UserPlus, FilePlus, Trophy } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 
 
@@ -160,6 +159,41 @@ export default function SuperAdminDashboard() {
     return config;
   }, [unresolvedByDept]);
 
+  const efficiencyLeaderboard = useMemo(() => {
+    const resolvedComplaints = allComplaints.filter(c => c.status === 'Resolved' && c.createdAt && c.updatedAt);
+    
+    const deptTimes: Record<string, { totalTime: number; count: number }> = {};
+
+    resolvedComplaints.forEach(c => {
+      const resolutionTime = c.updatedAt.toMillis() - c.createdAt.toMillis();
+      if (!deptTimes[c.category]) {
+        deptTimes[c.category] = { totalTime: 0, count: 0 };
+      }
+      deptTimes[c.category].totalTime += resolutionTime;
+      deptTimes[c.category].count += 1;
+    });
+
+    return Object.entries(deptTimes).map(([department, data]) => {
+      const avgTimeInMillis = data.totalTime / data.count;
+      const avgTimeInHours = avgTimeInMillis / (1000 * 60 * 60);
+      const avgTimeInDays = avgTimeInHours / 24;
+
+      let formattedTime;
+      if (avgTimeInDays >= 1) {
+        formattedTime = `${avgTimeInDays.toFixed(1)} days`;
+      } else {
+        formattedTime = `${avgTimeInHours.toFixed(1)} hours`;
+      }
+      
+      return {
+        department,
+        avgTime: formattedTime,
+        sortKey: avgTimeInMillis
+      };
+    }).sort((a, b) => a.sortKey - b.sortKey);
+
+  }, [allComplaints]);
+
   const activityFeed = useMemo(() => {
     const userEvents: ActivityEvent[] = allUsers.map(user => ({
         id: `user-${user.uid}`,
@@ -217,6 +251,8 @@ export default function SuperAdminDashboard() {
     COMPLAINT_RESOLVED: <CheckCircle className="h-4 w-4 text-green-500" />,
   }
 
+  const rankColors = ["text-amber-500", "text-slate-500", "text-amber-700"];
+
   return (
     <div className="mx-auto grid w-full max-w-7xl items-start gap-6">
         {/* Stat Cards */}
@@ -263,57 +299,55 @@ export default function SuperAdminDashboard() {
             </Card>
         </div>
         
-         <div className="grid gap-6 lg:grid-cols-3">
-            <Card className="lg:col-span-1">
+         <div className="grid gap-6 lg:grid-cols-2 xl:grid-cols-4">
+            <Card className="xl:col-span-1">
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2">
                         <BarChart2 className="h-5 w-5 text-muted-foreground" />
                         <span>Complaints by Department</span>
                     </CardTitle>
                     <CardDescription>
-                        A breakdown of total grievances assigned to each department.
+                        Total grievances per department.
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
                     {!loadingData && complaintsByDept.length > 0 ? (
-                        <ChartContainer config={departmentChartConfig} className="h-[300px] w-full">
-                            <BarChart data={complaintsByDept} accessibilityLayer margin={{ top: 5, right: 20, left: -5, bottom: 5 }}>
-                                <CartesianGrid vertical={false} />
-                                <XAxis
+                        <ChartContainer config={departmentChartConfig} className="h-[250px] w-full">
+                            <BarChart data={complaintsByDept} layout="vertical" accessibilityLayer margin={{ top: 5, right: 20, left: 10, bottom: 5 }}>
+                                <CartesianGrid horizontal={false} />
+                                <YAxis
                                     dataKey="name"
+                                    type="category"
                                     tickLine={false}
                                     axisLine={false}
                                     tickMargin={8}
                                     tickFormatter={(value) => value.substring(0, 10)}
+                                    className="text-xs"
                                 />
-                                <YAxis
-                                    tickLine={false}
-                                    axisLine={false}
-                                    allowDecimals={false}
-                                />
+                                <XAxis type="number" hide />
                                 <ChartTooltip
                                     cursor={true}
                                     content={<ChartTooltipContent indicator="dot" />}
                                 />
-                                <Bar dataKey="complaints" fill="var(--color-complaints)" radius={[4, 4, 0, 0]} />
+                                <Bar dataKey="complaints" fill="var(--color-complaints)" radius={[0, 4, 4, 0]} />
                             </BarChart>
                         </ChartContainer>
                     ) : (
-                        <div className="flex h-[300px] w-full flex-col items-center justify-center text-center">
+                        <div className="flex h-[250px] w-full flex-col items-center justify-center text-center">
                             <Loader2 className="h-8 w-8 text-muted-foreground animate-spin" />
                             <p className="mt-4 text-sm font-medium text-muted-foreground">Loading chart data...</p>
                         </div>
                     )}
                 </CardContent>
             </Card>
-            <Card className="lg:col-span-1">
+            <Card className="xl:col-span-1">
                 <CardHeader>
                     <CardTitle>Resolution Performance</CardTitle>
                     <CardDescription>
-                        Breakdown of unresolved (Pending or In-Progress) complaints by department.
+                        Unresolved complaints by dept.
                     </CardDescription>
                 </CardHeader>
-                <CardContent className="h-[300px] w-full">
+                <CardContent className="h-[250px] w-full">
                     {!loadingData && unresolvedByDept.length > 0 ? (
                         <ChartContainer
                             config={unresolvedChartConfig}
@@ -325,25 +359,18 @@ export default function SuperAdminDashboard() {
                                     data={unresolvedByDept}
                                     dataKey="complaints"
                                     nameKey="name"
-                                    innerRadius={60}
-                                    outerRadius={85}
+                                    innerRadius={50}
+                                    outerRadius={80}
                                     strokeWidth={5}
                                 >
                                     {unresolvedByDept.map((entry) => (
                                         <Cell key={`cell-${entry.name}`} fill={`var(--color-${entry.name})`} />
                                     ))}
                                 </Pie>
-                                <ChartLegend
-                                    layout="vertical"
-                                    verticalAlign="middle"
-                                    align="right"
-                                    wrapperStyle={{ overflowY: 'auto', maxHeight: '100%' }}
-                                    content={<ChartLegendContent nameKey="name" />}
-                                />
                             </PieChart>
                         </ChartContainer>
                     ) : (
-                        <div className="flex h-[300px] w-full flex-col items-center justify-center text-center">
+                         <div className="flex h-[250px] w-full flex-col items-center justify-center text-center">
                             {loadingData ? (
                                 <>
                                     <Loader2 className="h-8 w-8 text-muted-foreground animate-spin" />
@@ -360,17 +387,51 @@ export default function SuperAdminDashboard() {
                 </CardContent>
             </Card>
 
-            <Card className="lg:col-span-1">
+             <Card className="xl:col-span-1">
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                        <Trophy className="h-5 w-5 text-muted-foreground" />
+                        <span>Efficiency Leaderboard</span>
+                    </CardTitle>
+                    <CardDescription>Avg. time to resolve complaints.</CardDescription>
+                </CardHeader>
+                <CardContent className="h-[250px] overflow-y-auto pr-2">
+                    {loadingData ? (
+                         <div className="space-y-4">
+                            {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}
+                        </div>
+                    ) : efficiencyLeaderboard.length > 0 ? (
+                        <ol className="space-y-3">
+                            {efficiencyLeaderboard.map((item, index) => (
+                                <li key={item.department} className="flex items-center gap-3 text-sm">
+                                    <span className={`flex h-6 w-6 items-center justify-center rounded-full font-bold ${rankColors[index] || 'text-muted-foreground'}`}>
+                                        {index < 3 ? <Trophy className="h-4 w-4" /> : index + 1}
+                                    </span>
+                                    <span className="font-medium flex-1 truncate">{item.department}</span>
+                                    <span className="font-semibold tabular-nums">{item.avgTime}</span>
+                                </li>
+                            ))}
+                        </ol>
+                    ) : (
+                        <div className="flex h-full flex-col items-center justify-center text-center">
+                            <Trophy className="h-10 w-10 text-muted-foreground" />
+                            <p className="mt-4 text-sm font-medium text-muted-foreground">No resolved complaints yet.</p>
+                        </div>
+                    )}
+                </CardContent>
+            </Card>
+
+            <Card className="xl:col-span-1">
                  <CardHeader>
                     <CardTitle className="flex items-center gap-2">
                         <Rss className="h-5 w-5 text-muted-foreground" />
                         <span>Global Activity Feed</span>
                     </CardTitle>
                     <CardDescription>
-                        A live stream of recent events on the platform.
+                        A live stream of recent events.
                     </CardDescription>
                 </CardHeader>
-                <CardContent className="h-[300px] overflow-y-auto pr-2">
+                <CardContent className="h-[250px] overflow-y-auto pr-2">
                      {loadingData ? (
                         <div className="space-y-4">
                             {[...Array(5)].map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}
@@ -400,4 +461,3 @@ export default function SuperAdminDashboard() {
     </div>
   );
 }
-
