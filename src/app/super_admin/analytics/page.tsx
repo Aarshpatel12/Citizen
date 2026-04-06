@@ -1,24 +1,27 @@
-
 "use client";
 
 import { useEffect, useState, useMemo } from "react";
 import { onSnapshot, collection, Timestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
 import { useToast } from "@/hooks/use-toast";
-import { formatDistanceStrict } from "date-fns";
+import { formatDistanceStrict, format } from "date-fns";
+import { DateRange } from "react-day-picker";
+import { cn } from "@/lib/utils";
 
 // UI Components
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Loader2, BarChart2, Clock, AlertTriangle, Users, Tag } from "lucide-react";
+import { Loader2, BarChart2, Clock, AlertTriangle, Users, Tag, Calendar as CalendarIcon } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Button } from "@/components/ui/button";
+import { Calendar } from "@/components/ui/calendar";
 
 
 // Chart components
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis, Cell, Pie, PieChart } from "recharts";
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis, Cell, Pie, PieChart, Tooltip as ChartTooltip } from "recharts";
 import {
   ChartContainer,
-  ChartTooltip,
   ChartTooltipContent,
   ChartLegend,
   ChartLegendContent,
@@ -68,6 +71,7 @@ export default function AnalyticsPage() {
   const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
   const [loadingData, setLoadingData] = useState(true);
   const [selectedDept, setSelectedDept] = useState<string>("All");
+  const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined);
 
   // Data fetching for analytics
   useEffect(() => {
@@ -122,16 +126,32 @@ export default function AnalyticsPage() {
 
   // Memoized filtered complaints based on selection
   const filteredComplaints = useMemo(() => {
-    if (selectedDept === "All") {
-      return allComplaints;
-    }
-    return allComplaints.filter(c => c.category === selectedDept);
-  }, [allComplaints, selectedDept]);
+    return allComplaints.filter(c => {
+      // Date Range filter
+      if (dateRange?.from && c.createdAt.toDate() < dateRange.from) {
+        return false;
+      }
+      // Set to end of day for 'to' date
+      if (dateRange?.to) {
+        const toDate = new Date(dateRange.to);
+        toDate.setHours(23, 59, 59, 999);
+        if (c.createdAt.toDate() > toDate) {
+          return false;
+        }
+      }
+      // Department filter
+      if (selectedDept !== 'All' && c.category !== selectedDept) {
+        return false;
+      }
+      return true;
+    });
+  }, [allComplaints, selectedDept, dateRange]);
   
   // Memoized calculation for department comparison (only for "All" view)
   const complaintsByDept = useMemo(() => {
     if (selectedDept !== "All") return [];
-    const counts = allComplaints.reduce((acc, complaint) => {
+    
+    const counts = filteredComplaints.reduce((acc, complaint) => {
       const category = complaint.category || "Other";
       acc[category] = (acc[category] || 0) + 1;
       return acc;
@@ -141,7 +161,7 @@ export default function AnalyticsPage() {
       name,
       complaints: value,
     })).sort((a, b) => b.complaints - a.complaints);
-  }, [allComplaints, selectedDept]);
+  }, [filteredComplaints, selectedDept]);
 
   // Memoized calculation for status breakdown (for single department view)
   const statusBreakdownData = useMemo(() => {
@@ -246,18 +266,56 @@ export default function AnalyticsPage() {
               }
             </CardDescription>
           </div>
-           <Select value={selectedDept} onValueChange={setSelectedDept}>
-              <SelectTrigger className="w-full sm:w-[280px]">
-                  <SelectValue placeholder="Select a department" />
-              </SelectTrigger>
-              <SelectContent>
-                  {departments.map(dept => (
-                      <SelectItem key={dept} value={dept}>
-                          {dept === "All" ? "All Departments" : dept}
-                      </SelectItem>
-                  ))}
-              </SelectContent>
-            </Select>
+           <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+             <Select value={selectedDept} onValueChange={setSelectedDept}>
+                <SelectTrigger className="w-full sm:w-[240px]">
+                    <SelectValue placeholder="Select a department" />
+                </SelectTrigger>
+                <SelectContent>
+                    {departments.map(dept => (
+                        <SelectItem key={dept} value={dept}>
+                            {dept === "All" ? "All Departments" : dept}
+                        </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    id="date"
+                    variant={"outline"}
+                    className={cn(
+                      "w-full sm:w-[260px] justify-start text-left font-normal",
+                      !dateRange && "text-muted-foreground"
+                    )}
+                  >
+                    <CalendarIcon className="mr-2 h-4 w-4" />
+                    {dateRange?.from ? (
+                      dateRange.to ? (
+                        <>
+                          {format(dateRange.from, "LLL dd, y")} -{" "}
+                          {format(dateRange.to, "LLL dd, y")}
+                        </>
+                      ) : (
+                        format(dateRange.from, "LLL dd, y")
+                      )
+                    ) : (
+                      <span>Pick a date range</span>
+                    )}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="end">
+                  <Calendar
+                    initialFocus
+                    mode="range"
+                    defaultMonth={dateRange?.from}
+                    selected={dateRange}
+                    onSelect={setDateRange}
+                    numberOfMonths={2}
+                  />
+                </PopoverContent>
+              </Popover>
+          </div>
         </CardHeader>
         <CardContent>
           {loadingData ? (
@@ -350,7 +408,10 @@ export default function AnalyticsPage() {
                                   <CartesianGrid vertical={false} />
                                   <XAxis dataKey="name" tickLine={false} axisLine={false} tickMargin={8} className="text-xs" />
                                   <YAxis type="number" dataKey="complaints" allowDecimals={false} />
-                                  <ChartTooltip cursor={true} content={<ChartTooltipContent indicator="dot" />} />
+                                  <ChartTooltip
+                                    cursor={true}
+                                    content={<ChartTooltipContent indicator="dot" />}
+                                  />
                                   <Bar dataKey="complaints" radius={[4, 4, 0, 0]}>
                                     {statusBreakdownData.map((entry, index) => (
                                         <Cell key={`cell-${index}`} fill={entry.fill} />
@@ -395,7 +456,7 @@ export default function AnalyticsPage() {
                   <div className="flex h-[450px] w-full flex-col items-center justify-center text-center">
                       <BarChart2 className="h-12 w-12 text-muted-foreground" />
                       <p className="mt-4 text-sm font-medium text-muted-foreground">No Complaints Found</p>
-                      <p className="text-xs text-muted-foreground">There is no data for the {selectedDept} department.</p>
+                      <p className="text-xs text-muted-foreground">There is no data for the current selection.</p>
                   </div>
                 )
               )}
@@ -406,4 +467,3 @@ export default function AnalyticsPage() {
     </div>
   );
 }
-
