@@ -8,7 +8,7 @@ import { db } from "@/lib/firebase/client";
 import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Search, Users, Shield, User, Building } from "lucide-react";
@@ -40,7 +40,12 @@ export default function UserManagementPage() {
     setLoadingData(true);
     const usersUnsubscribe = onSnapshot(collection(db, "users"), (snapshot) => {
         const usersData = snapshot.docs.map(doc => ({ ...doc.data(), uid: doc.id }) as UserProfile);
-        setAllUsers(usersData.sort((a,b) => b.createdAt.toMillis() - a.createdAt.toMillis()));
+        setAllUsers(usersData.sort((a,b) => {
+            if (a.createdAt && b.createdAt) {
+                return b.createdAt.toMillis() - a.createdAt.toMillis();
+            }
+            return 0;
+        }));
         setLoadingData(false);
     }, (err) => {
         console.error("Error fetching users:", err);
@@ -72,60 +77,62 @@ export default function UserManagementPage() {
   };
   
   const renderTable = (users: UserProfile[]) => (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Name</TableHead>
-          <TableHead>Email</TableHead>
-          <TableHead>Assigned Department</TableHead>
-          <TableHead>Date Joined</TableHead>
-          <TableHead className="text-right">Actions</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {loadingData ? (
-          [...Array(5)].map((_, i) => (
-            <TableRow key={i}>
-              <TableCell colSpan={5} className="py-2"><Skeleton className="h-12 w-full" /></TableCell>
+     <div className="overflow-x-auto">
+        <Table>
+        <TableHeader>
+            <TableRow>
+            <TableHead>Name</TableHead>
+            <TableHead>Email</TableHead>
+            <TableHead>Assigned Department</TableHead>
+            <TableHead>Date Joined</TableHead>
+            <TableHead className="text-right">Actions</TableHead>
             </TableRow>
-          ))
-        ) : users.length > 0 ? (
-          users.map((user) => {
-            return (
-                <TableRow key={user.uid}>
-                    <TableCell>
-                        <div className="flex items-center gap-3">
-                            <Avatar>
-                                <AvatarImage src={(user as any).photoURL} />
-                                <AvatarFallback>{getInitials(user.fullName)}</AvatarFallback>
-                            </Avatar>
-                            <span className="font-medium">{user.fullName}</span>
-                        </div>
-                    </TableCell>
-                    <TableCell>{user.email}</TableCell>
-                    <TableCell>
-                        {user.assignedDepartment ? (
-                            <Badge variant="outline">{user.assignedDepartment}</Badge>
-                        ) : (
-                            <span className="text-muted-foreground">N/A</span>
-                        )}
-                    </TableCell>
-                    <TableCell>{user.createdAt ? user.createdAt.toDate().toLocaleDateString() : 'N/A'}</TableCell>
-                    <TableCell className="text-right">
-                      <Button variant="ghost">Manage</Button>
-                    </TableCell>
+        </TableHeader>
+        <TableBody>
+            {loadingData ? (
+            [...Array(5)].map((_, i) => (
+                <TableRow key={i}>
+                <TableCell colSpan={5} className="py-2"><Skeleton className="h-12 w-full" /></TableCell>
                 </TableRow>
-            )
-          })
-        ) : (
-          <TableRow>
-            <TableCell colSpan={5} className="h-24 text-center">
-              No users match your criteria.
-            </TableCell>
-          </TableRow>
-        )}
-      </TableBody>
-    </Table>
+            ))
+            ) : users.length > 0 ? (
+            users.map((user) => {
+                return (
+                    <TableRow key={user.uid}>
+                        <TableCell>
+                            <div className="flex items-center gap-3">
+                                <Avatar>
+                                    <AvatarImage src={(user as any).photoURL} />
+                                    <AvatarFallback>{getInitials(user.fullName)}</AvatarFallback>
+                                </Avatar>
+                                <span className="font-medium">{user.fullName}</span>
+                            </div>
+                        </TableCell>
+                        <TableCell>{user.email}</TableCell>
+                        <TableCell>
+                            {user.assignedDepartment ? (
+                                <Badge variant="outline">{user.assignedDepartment}</Badge>
+                            ) : (
+                                <span className="text-muted-foreground">N/A</span>
+                            )}
+                        </TableCell>
+                        <TableCell>{user.createdAt ? user.createdAt.toDate().toLocaleDateString() : 'N/A'}</TableCell>
+                        <TableCell className="text-right">
+                        <Button variant="ghost">Manage</Button>
+                        </TableCell>
+                    </TableRow>
+                )
+            })
+            ) : (
+            <TableRow>
+                <TableCell colSpan={5} className="h-24 text-center">
+                No users match your criteria.
+                </TableCell>
+            </TableRow>
+            )}
+        </TableBody>
+        </Table>
+    </div>
   );
 
     const titles = {
@@ -170,9 +177,11 @@ export default function UserManagementPage() {
                     </div>
                 </CardHeader>
                 <CardContent className="p-0">
-                    <div className="overflow-x-auto">
-                        {renderTable(filteredUsers)}
-                    </div>
+                    <TabsContent value="all" className="m-0">{renderTable(filteredUsers)}</TabsContent>
+                    <TabsContent value="dept_admin" className="m-0">{renderTable(filteredUsers)}</TabsContent>
+                    <TabsContent value="dept_sub_member" className="m-0">{renderTable(filteredUsers)}</TabsContent>
+                    <TabsContent value="citizen" className="m-0">{renderTable(filteredUsers)}</TabsContent>
+                    <TabsContent value="super_admin" className="m-0">{renderTable(filteredUsers)}</TabsContent>
                 </CardContent>
             </Card>
         </Tabs>
