@@ -466,19 +466,26 @@ export default function NewGrievancePage() {
 
       let photoURL = null;
       if (values.photo) {
-          const photoStorageRef = storageRef(storage, `complaints/${complaintId}/${user.uid}/photo.jpg`);
+          const photoStorageRef = storageRef(storage, `complaints/${user.uid}/${complaintId}/photo.jpg`);
           await uploadString(photoStorageRef, values.photo, 'data_url');
           photoURL = await getDownloadURL(photoStorageRef);
       }
 
       let videoURL = null;
       if (values.video) {
-          const videoStorageRef = storageRef(storage, `complaints/${complaintId}/${user.uid}/video.webm`);
+          const videoStorageRef = storageRef(storage, `complaints/${user.uid}/${complaintId}/video.webm`);
           await uploadString(videoStorageRef, values.video, 'data_url');
           videoURL = await getDownloadURL(videoStorageRef);
       }
       
-      const generatedComplaintNumber = `CN-${String(Date.now()).slice(-6)}`;
+      const now = new Date();
+      const year = now.getFullYear().toString().slice(-2);
+      const month = (now.getMonth() + 1).toString().padStart(2, '0');
+      const day = now.getDate().toString().padStart(2, '0');
+      const datePart = `${year}${month}${day}`;
+      const randomPart = Math.floor(1000 + Math.random() * 9000).toString();
+
+      const generatedComplaintNumber = `REQ-${datePart}-${randomPart}`;
 
       const complaintData = {
         complaintNumber: generatedComplaintNumber,
