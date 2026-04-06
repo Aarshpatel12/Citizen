@@ -6,11 +6,13 @@ import Link from "next/link";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { doc, getDoc, collection, query, where, onSnapshot, Timestamp } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase/client";
+import { format } from "date-fns";
+
 
 // UI Components
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { PlusCircle } from "lucide-react";
+import { PlusCircle, FileText, Loader2, Clock, CalendarDays } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CitizenComplaintsTable } from "@/components/shared/citizen-complaints-table";
 
@@ -137,6 +139,40 @@ export default function CitizenDashboardPage() {
     };
   }, [firebaseUser]);
 
+  const dashboardStats = useMemo(() => {
+    if (complaints.length === 0) {
+      return {
+        activeRange: "N/A",
+        avgResolutionTime: "N/A",
+        totalComplaints: 0,
+        openComplaints: 0,
+      };
+    }
+
+    // Active Range
+    const allDates = complaints.flatMap(c => [c.createdAt.toDate(), c.updatedAt.toDate()]);
+    const minDate = new Date(Math.min(...allDates.map(d => d.getTime())));
+    const maxDate = new Date(Math.max(...allDates.map(d => d.getTime())));
+    const activeRange = `${format(minDate, "dd MMM")} - ${format(maxDate, "dd MMM")}`;
+
+    // Avg Resolution Time
+    const resolvedComplaints = complaints.filter(c => c.status === 'Resolved');
+    let avgResolutionTime: string | number = "N/A";
+    if (resolvedComplaints.length > 0) {
+      const totalResolutionTime = resolvedComplaints.reduce((acc, c) => {
+        const resolutionTime = c.updatedAt.toMillis() - c.createdAt.toMillis();
+        return acc + resolutionTime;
+      }, 0);
+      const avgTimeInDays = totalResolutionTime / resolvedComplaints.length / (1000 * 60 * 60 * 24);
+      avgResolutionTime = `${avgTimeInDays.toFixed(1)} Days`;
+    }
+
+    const totalComplaints = complaints.length;
+    const openComplaints = complaints.filter(c => c.status === 'Pending' || c.status === 'In-Progress').length;
+
+    return { activeRange, avgResolutionTime, totalComplaints, openComplaints };
+  }, [complaints]);
+
   const departmentChartData = useMemo(() => {
     const complaintsByDept = complaints.reduce((acc, complaint) => {
       if (!acc[complaint.category]) {
@@ -190,6 +226,22 @@ export default function CitizenDashboardPage() {
           </div>
           <Skeleton className="h-11 w-48 hidden sm:block" />
         </div>
+
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            {[...Array(4)].map((_, i) => (
+                <Card key={i}>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <Skeleton className="h-4 w-[120px]" />
+                        <Skeleton className="h-4 w-4" />
+                    </CardHeader>
+                    <CardContent>
+                        <Skeleton className="h-8 w-[40px] mb-1" />
+                        <Skeleton className="h-3 w-[100px]" />
+                    </CardContent>
+                </Card>
+            ))}
+        </div>
+
         <div className="grid gap-6 md:grid-cols-2">
             <Card>
               <CardHeader>
@@ -235,6 +287,49 @@ export default function CitizenDashboardPage() {
             <PlusCircle className="mr-2 h-4 w-4" /> Lodge New Complaint
           </Link>
         </Button>
+      </div>
+      
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Total Complaints</CardTitle>
+            <FileText className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{dashboardStats.totalComplaints}</div>
+            <p className="text-xs text-muted-foreground">grievances lodged all time</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Open Complaints</CardTitle>
+            <Loader2 className="h-4 w-4 text-muted-foreground animate-spin" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{dashboardStats.openComplaints}</div>
+            <p className="text-xs text-muted-foreground">pending or in-progress</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Avg. Resolution Time</CardTitle>
+            <Clock className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{dashboardStats.avgResolutionTime}</div>
+            <p className="text-xs text-muted-foreground">for resolved complaints</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Active Range</CardTitle>
+            <CalendarDays className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{dashboardStats.activeRange}</div>
+            <p className="text-xs text-muted-foreground">of your complaint history</p>
+          </CardContent>
+        </Card>
       </div>
 
        <div className="grid gap-6 md:grid-cols-2">
