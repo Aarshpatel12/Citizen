@@ -27,6 +27,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 // AI Flows
 import { autoCategorizeGrievance } from "@/ai/flows/auto-categorize-grievance";
 import { suggestSimilarGrievance, SuggestSimilarGrievanceOutput } from "@/ai/flows/suggest-similar-grievance";
+import { triageGrievance } from "@/ai/flows/triage-grievance";
 
 const formSchema = z.object({
   title: z.string().min(10, { message: "Please provide a title of at least 10 characters." }),
@@ -462,6 +463,9 @@ export default function NewGrievancePage() {
     
     setIsSubmitting(true);
     try {
+      // AI Triage
+      const triageResult = await triageGrievance({ description: values.description });
+      
       const newComplaintRef = doc(collection(db, 'complaints'));
       const complaintId = newComplaintRef.id;
 
@@ -496,6 +500,11 @@ export default function NewGrievancePage() {
         status: 'Pending',
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
+        // Add triage data
+        priority: triageResult.priority,
+        severity: triageResult.severity,
+        tags: triageResult.tags,
+        deadline: triageResult.suggestedDeadline,
       };
 
       await setDoc(newComplaintRef, complaintData);
@@ -519,7 +528,7 @@ export default function NewGrievancePage() {
       toast({
         variant: "destructive",
         title: "Submission Failed",
-        description: "An error occurred while saving your complaint. Please check your connection and try again.",
+        description: "An error occurred while saving your complaint. This could be due to an AI service error or network issues. Please try again.",
       });
     } finally {
       setIsSubmitting(false);
@@ -945,5 +954,3 @@ export default function NewGrievancePage() {
       </div>
   );
 }
-
-    

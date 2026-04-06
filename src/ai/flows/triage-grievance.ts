@@ -9,7 +9,7 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
-import {formatISO} from 'date-fns';
+import {formatISO, addBusinessDays} from 'date-fns';
 
 const TriageGrievanceInputSchema = z.object({
   description: z
@@ -19,18 +19,6 @@ const TriageGrievanceInputSchema = z.object({
 export type TriageGrievanceInput = z.infer<typeof TriageGrievanceInputSchema>;
 
 const TriageGrievanceOutputSchema = z.object({
-  category: z
-    .enum([
-      'Infrastructure',
-      'Water Department',
-      'Electricity',
-      'Health',
-      'Environment',
-      'Sanitation',
-      'Public Safety',
-      'Other',
-    ])
-    .describe('The most relevant department for the complaint.'),
   priority: z
     .enum(['Low', 'Medium', 'High'])
     .describe(
@@ -47,7 +35,7 @@ const TriageGrievanceOutputSchema = z.object({
   suggestedDeadline: z
     .string()
     .describe(
-      'A realistic resolution deadline in YYYY-MM-DD ISO format based on the priority (e.g., High = 3 days, Low = 14 days).'
+      'A realistic resolution deadline in YYYY-MM-DD ISO format based on the priority.'
     ),
 });
 export type TriageGrievanceOutput = z.infer<typeof TriageGrievanceOutputSchema>;
@@ -66,7 +54,7 @@ const prompt = ai.definePrompt({
     currentDate: z.string()
   })},
   output: {schema: TriageGrievanceOutputSchema},
-  prompt: `You are the AI Triage Engine for "CivicConnect," a government-citizen portal. Your goal is to analyze raw complaint descriptions and extract structured metadata to help government officials prioritize and route issues efficiently.
+  prompt: `You are the AI Triage Engine for "CivicConnect," a government-citizen portal. Your goal is to analyze raw complaint descriptions and extract structured metadata to help government officials prioritize issues.
 
 Current Date: {{{currentDate}}}
 
@@ -75,14 +63,14 @@ Complaint Description:
 
 Based on the description and current date, perform the following tasks:
 
-1.  **Categorize**: Assign the complaint to ONE of the following departments: [Infrastructure, Water Department, Electricity, Health, Environment, Sanitation, Public Safety, Other].
-2.  **Prioritize**: Rate the Priority as [Low, Medium, High] based on public impact and general safety.
-3.  **Assess Severity**: Rate Severity as [Low, Medium, High, Critical] based on the immediate danger to life, health, or property. A 'Critical' severity implies immediate, urgent risk.
-4.  **Tagging**: Generate 3 to 5 relevant searchable tags. Tags should be single words or camelCase (e.g., #pothole, #roadSafety, #waterLeakage).
-5.  **Set Deadline**: Suggest a realistic resolution deadline in YYYY-MM-DD ISO format. Base the deadline on the priority you assigned. A high priority issue should be resolved faster than a low priority one.
-    - High Priority: Suggest a deadline within 3 business days from the current date.
-    - Medium Priority: Suggest a deadline within 7 business days from the current date.
-    - Low Priority: Suggest a deadline within 14 business days from the current date.
+1.  **Prioritize**: Rate the Priority as [Low, Medium, High] based on public impact and general safety.
+2.  **Assess Severity**: Rate Severity as [Low, Medium, High, Critical] based on immediate danger to life, health, or property. A 'Critical' severity implies immediate, urgent risk.
+3.  **Tagging**: Generate 3 to 5 relevant searchable tags. Tags should be single words or camelCase (e.g., #pothole, #roadSafety, #waterLeakage).
+4.  **Set Deadline**: Based *only* on the Priority you assigned, suggest a deadline by adding business days to the current date.
+    - High Priority: Add 3 business days.
+    - Medium Priority: Add 7 business days.
+    - Low Priority: Add 14 business days.
+    Return the deadline in YYYY-MM-DD ISO format.
 
 Return the result in the specified structured format.
 `,
@@ -95,11 +83,23 @@ const triageGrievanceFlow = ai.defineFlow(
     outputSchema: TriageGrievanceOutputSchema,
   },
   async (input) => {
-    const currentDate = formatISO(new Date(), { representation: 'date' });
     const {output} = await prompt({
         description: input.description,
-        currentDate: currentDate,
+        currentDate: formatISO(new Date(), { representation: 'date' }),
     });
-    return output!;
+
+    if (!output) {
+      throw new Error('AI triage failed to produce an output.');
+    }
+    
+    // Ensure the output has a valid deadline, calculating it as a fallback.
+    if (!output.suggestedDeadline) {
+      let daysToAdd = 14;
+      if (output.priority === 'High') daysToAdd = 3;
+      if (output.priority === 'Medium') daysToAdd = 7;
+      output.suggestedDeadline = formatISO(addBusinessDays(new Date(), daysToAdd), { representation: 'date' });
+    }
+    
+    return output;
   }
 );
