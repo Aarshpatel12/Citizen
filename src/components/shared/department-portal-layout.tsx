@@ -16,13 +16,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { FileWarning, LayoutGrid, Loader2, LogOut, PanelLeft, Settings, Shield, Bell, Search, Command } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
-
-interface UserProfile {
-  fullName: string;
-  email: string;
-  role: string;
-  assignedDepartment: string;
-}
+import { AppPortalContext, UserProfile } from "@/contexts/AppPortalContext";
 
 const NavLink = ({ href, icon: Icon, label }: { href: string, icon: React.ElementType, label: string }) => {
   const pathname = usePathname();
@@ -130,7 +124,9 @@ export default function DepartmentPortalLayout({ children }: { children: React.R
     return name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
   };
 
-  if (!authInitialized || profileStatus === "loading") {
+  const contextValue = { firebaseUser, userProfile, profileStatus };
+
+  if (profileStatus === "loading" || !authInitialized) {
      return (
       <div className="flex min-h-screen w-full flex-col items-center justify-center bg-muted/40 gap-4 text-center px-4">
         <Loader2 className="h-10 w-10 animate-spin text-primary" />
@@ -150,86 +146,88 @@ export default function DepartmentPortalLayout({ children }: { children: React.R
   }
 
   return (
-    <TooltipProvider>
-      <div className="flex min-h-screen w-full bg-background">
-        <aside className="fixed inset-y-0 left-0 z-10 hidden w-16 flex-col border-r bg-[#0B5345] sm:flex">
-          <nav className="flex flex-col items-center gap-4 px-2 py-4">
-            <Link
-              href="/department/dashboard"
-              className="group mb-2 flex h-9 w-9 shrink-0 items-center justify-center gap-2 rounded-full bg-primary text-lg font-semibold text-primary-foreground md:h-8 md:w-8 md:text-base"
-            >
-              <Shield className="h-4 w-4 transition-all group-hover:scale-110" />
-              <span className="sr-only">CivicConnect</span>
-            </Link>
-            <NavLink href="/department/dashboard" icon={LayoutGrid} label="Dashboard" />
-          </nav>
-          <nav className="mt-auto flex flex-col items-center gap-4 px-2 py-4">
-            <NavLink href="/department/settings" icon={Settings} label="Settings" />
-          </nav>
-        </aside>
+    <AppPortalContext.Provider value={contextValue}>
+      <TooltipProvider>
+        <div className="flex min-h-screen w-full bg-background">
+          <aside className="fixed inset-y-0 left-0 z-10 hidden w-16 flex-col border-r bg-[#0B5345] sm:flex">
+            <nav className="flex flex-col items-center gap-4 px-2 py-4">
+              <Link
+                href="/department/dashboard"
+                className="group mb-2 flex h-9 w-9 shrink-0 items-center justify-center gap-2 rounded-full bg-primary text-lg font-semibold text-primary-foreground md:h-8 md:w-8 md:text-base"
+              >
+                <Shield className="h-4 w-4 transition-all group-hover:scale-110" />
+                <span className="sr-only">CivicConnect</span>
+              </Link>
+              <NavLink href="/department/dashboard" icon={LayoutGrid} label="Dashboard" />
+            </nav>
+            <nav className="mt-auto flex flex-col items-center gap-4 px-2 py-4">
+              <NavLink href="/department/settings" icon={Settings} label="Settings" />
+            </nav>
+          </aside>
 
-        <div className="flex flex-col sm:ml-16 w-full">
-          <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-white/10 bg-gradient-to-r from-green-700 via-teal-600 to-emerald-500 px-4 text-primary-foreground shadow-lg sm:px-6">
-              <div className="flex items-center gap-4">
-                <Sheet>
-                  <SheetTrigger asChild>
-                    <Button size="icon" variant="ghost" className="sm:hidden text-white hover:bg-white/20 hover:text-white">
-                      <PanelLeft className="h-5 w-5" />
-                      <span className="sr-only">Toggle Menu</span>
-                    </Button>
-                  </SheetTrigger>
-                  <SheetContent side="left" className="sm:max-w-xs bg-[#0B5345] text-white border-r-0">
-                    <nav className="grid gap-2 text-base font-medium p-4">
-                        <Link
-                        href="/department/dashboard"
-                        className="group flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-full bg-primary text-lg font-semibold text-primary-foreground mb-4"
-                      >
-                        <Shield className="h-5 w-5 transition-all group-hover:scale-110" />
-                        <span className="sr-only">CivicConnect</span>
-                      </Link>
-                      <MobileNavLink href="/department/dashboard" icon={LayoutGrid} label="Dashboard" />
-                      <MobileNavLink href="/department/settings" icon={Settings} label="Settings" />
-                    </nav>
-                  </SheetContent>
-                </Sheet>
-                <h1 className="text-xl font-semibold md:text-2xl tracking-tight">{getPageTitle()}</h1>
-              </div>
-
-              <div className="flex items-center gap-2 md:gap-4">
-                  <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="icon" className="rounded-full ring-2 ring-offset-2 ring-offset-teal-600 ring-white/50 hover:bg-white/20">
-                          <Avatar>
-                          <AvatarImage src={firebaseUser?.photoURL ?? undefined} alt={userProfile.fullName} />
-                          <AvatarFallback className="bg-emerald-900/50 text-white">{getInitials(userProfile.fullName)}</AvatarFallback>
-                          </Avatar>
+          <div className="flex flex-col sm:ml-16 w-full">
+            <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-white/10 bg-gradient-to-r from-green-700 via-teal-600 to-emerald-500 px-4 text-primary-foreground shadow-lg sm:px-6">
+                <div className="flex items-center gap-4">
+                  <Sheet>
+                    <SheetTrigger asChild>
+                      <Button size="icon" variant="ghost" className="sm:hidden text-white hover:bg-white/20 hover:text-white">
+                        <PanelLeft className="h-5 w-5" />
+                        <span className="sr-only">Toggle Menu</span>
                       </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="mt-2">
-                      <DropdownMenuLabel>
-                      <div className="flex flex-col space-y-1">
-                          <p className="text-sm font-medium leading-none">{userProfile.fullName}</p>
-                          <p className="text-xs leading-none text-muted-foreground">{userProfile.email}</p>
-                          <p className="text-xs leading-none text-muted-foreground pt-1"><Badge variant="secondary">{userProfile.assignedDepartment} Dept.</Badge></p>
-                      </div>
-                      </DropdownMenuLabel>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem asChild><Link href="/department/settings" className="flex items-center cursor-pointer"><Settings className="mr-2 h-4 w-4" />Settings</Link></DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem onClick={handleLogout} className="cursor-pointer text-red-500 focus:bg-red-50 focus:text-red-600">
-                      <LogOut className="mr-2 h-4 w-4" />
-                      Logout
-                      </DropdownMenuItem>
-                  </DropdownMenuContent>
-                  </DropdownMenu>
-              </div>
-          </header>
+                    </SheetTrigger>
+                    <SheetContent side="left" className="sm:max-w-xs bg-[#0B5345] text-white border-r-0">
+                      <nav className="grid gap-2 text-base font-medium p-4">
+                          <Link
+                          href="/department/dashboard"
+                          className="group flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-full bg-primary text-lg font-semibold text-primary-foreground mb-4"
+                        >
+                          <Shield className="h-5 w-5 transition-all group-hover:scale-110" />
+                          <span className="sr-only">CivicConnect</span>
+                        </Link>
+                        <MobileNavLink href="/department/dashboard" icon={LayoutGrid} label="Dashboard" />
+                        <MobileNavLink href="/department/settings" icon={Settings} label="Settings" />
+                      </nav>
+                    </SheetContent>
+                  </Sheet>
+                  <h1 className="text-xl font-semibold md:text-2xl tracking-tight">{getPageTitle()}</h1>
+                </div>
 
-          <main className="flex-1 p-4 sm:p-6 bg-muted/40">
-              {children}
-          </main>
+                <div className="flex items-center gap-2 md:gap-4">
+                    <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon" className="rounded-full ring-2 ring-offset-2 ring-offset-teal-600 ring-white/50 hover:bg-white/20">
+                            <Avatar>
+                            <AvatarImage src={firebaseUser?.photoURL ?? undefined} alt={userProfile.fullName} />
+                            <AvatarFallback className="bg-emerald-900/50 text-white">{getInitials(userProfile.fullName)}</AvatarFallback>
+                            </Avatar>
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="mt-2">
+                        <DropdownMenuLabel>
+                        <div className="flex flex-col space-y-1">
+                            <p className="text-sm font-medium leading-none">{userProfile.fullName}</p>
+                            <p className="text-xs leading-none text-muted-foreground">{userProfile.email}</p>
+                            <p className="text-xs leading-none text-muted-foreground pt-1"><Badge variant="secondary">{userProfile.assignedDepartment} Dept.</Badge></p>
+                        </div>
+                        </DropdownMenuLabel>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem asChild><Link href="/department/settings" className="flex items-center cursor-pointer"><Settings className="mr-2 h-4 w-4" />Settings</Link></DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onClick={handleLogout} className="cursor-pointer text-red-500 focus:bg-red-50 focus:text-red-600">
+                        <LogOut className="mr-2 h-4 w-4" />
+                        Logout
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                    </DropdownMenu>
+                </div>
+            </header>
+
+            <main className="flex-1 p-4 sm:p-6 bg-muted/40">
+                {children}
+            </main>
+          </div>
         </div>
-      </div>
-    </TooltipProvider>
+      </TooltipProvider>
+    </AppPortalContext.Provider>
   );
 }

@@ -3,9 +3,8 @@
 
 import { useEffect, useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { onAuthStateChanged, User } from "firebase/auth";
-import { doc, getDoc, collection, query, where, onSnapshot, Timestamp, updateDoc, serverTimestamp } from "firebase/firestore";
-import { auth, db } from "@/lib/firebase/client";
+import { collection, query, where, onSnapshot, Timestamp, updateDoc, serverTimestamp, doc } from "firebase/firestore";
+import { db } from "@/lib/firebase/client";
 import { format, parseISO } from "date-fns";
 import { cn } from "@/lib/utils";
 
@@ -24,13 +23,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Loader2, FileText, CheckCircle, Clock, MoreHorizontal, AlertTriangle } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 
-// Data types
-interface UserProfile {
-  fullName: string;
-  email: string;
-  role: string;
-  assignedDepartment: string;
-}
+// App Context
+import { useAppPortal } from "@/contexts/AppPortalContext";
+
 
 interface Complaint {
   id: string;
@@ -55,10 +50,10 @@ const statusStyles: Record<Complaint["status"], string> = {
 export default function DepartmentDashboard() {
   const router = useRouter();
   const { toast } = useToast();
+  const { userProfile, profileStatus } = useAppPortal();
 
-  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [complaints, setComplaints] = useState<Complaint[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [complaintsLoading, setComplaintsLoading] = useState(true);
   
   const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
   const [selectedComplaint, setSelectedComplaint] = useState<Complaint | null>(null);
@@ -67,29 +62,14 @@ export default function DepartmentDashboard() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    // Auth state is handled by layout, but we need the profile data.
-    const unsubscribeAuth = onAuthStateChanged(auth, async (user) => {
-      if (user) {
-        try {
-          const userDoc = await getDoc(doc(db, "users", user.uid));
-          if (userDoc.exists()) {
-            setUserProfile(userDoc.data() as UserProfile);
-          }
-        } catch (error) {
-          console.error("Error fetching user profile:", error);
-        }
+    if (profileStatus !== 'loaded' || !userProfile?.assignedDepartment) {
+      if (profileStatus === 'loaded') {
+        setComplaintsLoading(false);
       }
-    });
-    return () => unsubscribeAuth();
-  }, []);
-  
-  useEffect(() => {
-    if (!userProfile?.assignedDepartment) {
-        if(userProfile) setLoading(false);
-        return;
+      return;
     }
 
-    setLoading(true);
+    setComplaintsLoading(true);
     const complaintsQuery = query(
         collection(db, "complaints"), 
         where("category", "==", userProfile.assignedDepartment)
@@ -101,15 +81,19 @@ export default function DepartmentDashboard() {
             ...doc.data(),
         } as Complaint)).sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
         setComplaints(deptComplaints);
-        setLoading(false);
+        setComplaintsLoading(false);
     }, (error) => {
         console.error("Error fetching complaints:", error);
-        toast({variant: 'destructive', title: "Error loading complaints"});
-        setLoading(false);
+        toast({
+          variant: 'destructive', 
+          title: "Error Loading Complaints", 
+          description: "There was an issue fetching data. You may not have the required permissions."
+        });
+        setComplaintsLoading(false);
     });
 
     return () => unsubscribeComplaints();
-  }, [userProfile, toast]);
+  }, [userProfile, profileStatus, toast]);
 
   const dashboardStats = useMemo(() => {
     const total = complaints.length;
@@ -149,7 +133,7 @@ export default function DepartmentDashboard() {
   };
 
 
-  if (loading) {
+  if (profileStatus === 'loading' || complaintsLoading) {
     return (
       <div className="space-y-6">
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
