@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useTransition } from "react";
@@ -67,9 +68,9 @@ export function CreateDeptAdminModal() {
   async function onSubmit(values: z.infer<typeof formSchema>) {
     startSubmitting(async () => {
       try {
-        // Initialize a secondary Firebase app instance.
+        // Initialize a secondary Firebase app instance with a unique name.
         // This allows us to create a new user without signing out the current super admin.
-        const secondaryApp = initializeApp(firebaseConfig, SECONDARY_APP_NAME);
+        const secondaryApp = initializeApp(firebaseConfig, `${SECONDARY_APP_NAME}-${Date.now()}`);
         const secondaryAuth = getAuth(secondaryApp);
 
         // 1. Create the user in Firebase Authentication
@@ -89,12 +90,6 @@ export function CreateDeptAdminModal() {
           updatedAt: serverTimestamp(),
         });
         
-        // Clean up the secondary app instance
-        // This part is tricky on the client. For this use-case, we can let it be garbage collected.
-        // In a real-world scenario with more complex multi-user management,
-        // you might manage this more explicitly. For this one-off creation, it's safe.
-        // await secondaryApp.delete(); // This is an admin SDK method, not available on client
-
         toast({
           title: "Account Created Successfully",
           description: `Dept. Admin for ${values.assignedDepartment} has been created.`,
