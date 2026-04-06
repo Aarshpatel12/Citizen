@@ -12,6 +12,7 @@ export interface Complaint {
   createdAt: Timestamp;
   updatedAt: Timestamp;
   priority?: "High" | "Medium" | "Low";
+  severity?: "Critical" | "High" | "Medium" | "Low";
   deadline?: string;
   departmentRemarks?: string;
   location?: string;
@@ -21,6 +22,7 @@ export interface Complaint {
   suggestedDepartment?: string;
   reassignmentRemarks?: string;
   coordinates?: { lat: number; lng: number; };
+  tags?: string[];
 }
 
     

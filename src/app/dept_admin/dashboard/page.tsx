@@ -30,7 +30,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 
 // Icons
-import { Loader2, FileText, CheckCircle, Clock, MoreHorizontal, AlertTriangle, ServerCrash, Search, ListFilter, Calendar as CalendarIcon, X, Upload, Trash2, ArrowRightLeft, FileWarning, Map, List } from "lucide-react";
+import { Loader2, FileText, CheckCircle, Clock, MoreHorizontal, AlertTriangle, ServerCrash, Search, ListFilter, Calendar as CalendarIcon, X, Upload, Trash2, ArrowRightLeft, FileWarning, Map, List, PieChart as PieChartIcon } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 
 // App Context & Types
@@ -38,11 +38,13 @@ import { useAppPortal } from "@/contexts/AppPortalContext";
 import type { Complaint } from "@/lib/types";
 
 // Chart Components
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis, PieChart, Pie, Cell } from "recharts";
 import {
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,
+  ChartLegend,
+  ChartLegendContent,
   type ChartConfig,
 } from "@/components/ui/chart";
 
@@ -214,6 +216,39 @@ export default function DepartmentDashboard() {
       };
     });
   }, [complaints]);
+
+  const tagBreakdownChartData = useMemo(() => {
+    const tagCounts = complaints.reduce((acc, complaint) => {
+      if (complaint.tags) {
+        complaint.tags.forEach(tag => {
+          const cleanTag = tag.startsWith('#') ? tag.substring(1) : tag;
+          acc[cleanTag] = (acc[cleanTag] || 0) + 1;
+        });
+      }
+      return acc;
+    }, {} as Record<string, number>);
+
+    return Object.entries(tagCounts)
+      .map(([name, value]) => ({ name, value }))
+      .sort((a, b) => b.value - a.value);
+  }, [complaints]);
+
+  const tagBreakdownChartConfig = useMemo(() => {
+    const config: ChartConfig = {
+        complaints: {
+            label: "Complaints"
+        }
+    };
+    if (tagBreakdownChartData.length > 0) {
+        tagBreakdownChartData.forEach((item, index) => {
+            config[item.name] = {
+                label: item.name,
+                color: `hsl(var(--chart-${(index % 5) + 1}))`
+            }
+        });
+    }
+    return config;
+  }, [tagBreakdownChartData]);
 
 
   const handleUpdateStatusClick = (complaint: Complaint) => {
@@ -477,8 +512,43 @@ export default function DepartmentDashboard() {
                     </ChartContainer>
                 </CardContent>
             </Card>
-             <Card className="flex flex-col items-center justify-center p-6 bg-muted/50 border-dashed">
-                <CardTitle className="text-lg text-muted-foreground">More Analytics Coming Soon</CardTitle>
+            <Card>
+                <CardHeader>
+                    <CardTitle>Complaint Issue Breakdown</CardTitle>
+                    <CardDescription>Common issue types based on AI-generated tags.</CardDescription>
+                </CardHeader>
+                <CardContent className="flex items-center justify-center">
+                    {tagBreakdownChartData.length > 0 ? (
+                        <ChartContainer
+                            config={tagBreakdownChartConfig}
+                            className="h-[250px] w-full max-w-[300px]"
+                        >
+                            <PieChart accessibilityLayer>
+                                <ChartTooltip content={<ChartTooltipContent hideLabel />} />
+                                <Pie
+                                    data={tagBreakdownChartData}
+                                    dataKey="value"
+                                    nameKey="name"
+                                    innerRadius={60}
+                                    strokeWidth={5}
+                                >
+                                    {tagBreakdownChartData.map((entry) => (
+                                        <Cell key={`cell-${entry.name}`} fill={`var(--color-${entry.name})`} />
+                                    ))}
+                                </Pie>
+                                <ChartLegend
+                                    content={<ChartLegendContent nameKey="name" />}
+                                />
+                            </PieChart>
+                        </ChartContainer>
+                    ) : (
+                        <div className="flex h-[250px] w-full flex-col items-center justify-center text-center">
+                            <PieChartIcon className="h-12 w-12 text-muted-foreground" />
+                            <p className="mt-4 text-sm font-medium text-muted-foreground">No Tag Data Available</p>
+                            <p className="text-xs text-muted-foreground">AI tags from complaints will appear here.</p>
+                        </div>
+                    )}
+                </CardContent>
             </Card>
         </div>
 
