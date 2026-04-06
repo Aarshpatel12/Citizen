@@ -3,19 +3,19 @@
 import { useEffect, useState, useMemo } from "react";
 import { onSnapshot, collection, Timestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
-import { format } from "date-fns";
 
 // UI Components
 import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Loader2, Search, Users, Shield, User, Building } from "lucide-react";
+import { Search, Users, Shield, User, Building } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { CreateDeptAdminModal } from "@/components/shared/create-dept-admin-modal";
+import { Button } from "@/components/ui/button";
 
 // Types
 interface UserProfile {
@@ -28,26 +28,13 @@ interface UserProfile {
   createdAt: Timestamp;
 }
 
-const roleBadges: Record<UserProfile["role"], string> = {
-    super_admin: "bg-destructive text-destructive-foreground",
-    dept_admin: "bg-primary text-primary-foreground",
-    dept_sub_member: "bg-secondary text-secondary-foreground",
-    citizen: "bg-muted text-muted-foreground",
-}
-
-const roleIcons: Record<UserProfile["role"], React.ElementType> = {
-    super_admin: Shield,
-    dept_admin: Building,
-    dept_sub_member: User,
-    citizen: User,
-}
 
 export default function UserManagementPage() {
   const { toast } = useToast();
   const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
   const [loadingData, setLoadingData] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
-  const [activeTab, setActiveTab] = useState("all");
+  const [activeTab, setActiveTab] = useState("dept_admin");
 
   useEffect(() => {
     setLoadingData(true);
@@ -90,21 +77,20 @@ export default function UserManagementPage() {
         <TableRow>
           <TableHead>Name</TableHead>
           <TableHead>Email</TableHead>
-          <TableHead>Role</TableHead>
-          <TableHead>Details</TableHead>
+          <TableHead>Assigned Department</TableHead>
           <TableHead>Date Joined</TableHead>
+          <TableHead className="text-right">Actions</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
         {loadingData ? (
           [...Array(5)].map((_, i) => (
             <TableRow key={i}>
-              <TableCell colSpan={5} className="py-2"><Skeleton className="h-8 w-full" /></TableCell>
+              <TableCell colSpan={5} className="py-2"><Skeleton className="h-12 w-full" /></TableCell>
             </TableRow>
           ))
         ) : users.length > 0 ? (
           users.map((user) => {
-            const RoleIcon = roleIcons[user.role] || User;
             return (
                 <TableRow key={user.uid}>
                     <TableCell>
@@ -118,17 +104,16 @@ export default function UserManagementPage() {
                     </TableCell>
                     <TableCell>{user.email}</TableCell>
                     <TableCell>
-                        <Badge className={roleBadges[user.role]}>
-                            <RoleIcon className="mr-1.5 h-3 w-3" />
-                            {user.role.replace(/_/g, ' ')}
-                        </Badge>
+                        {user.assignedDepartment ? (
+                            <Badge variant="outline">{user.assignedDepartment}</Badge>
+                        ) : (
+                            <span className="text-muted-foreground">N/A</span>
+                        )}
                     </TableCell>
-                    <TableCell>
-                        <Badge variant="outline">
-                            {user.role === 'citizen' ? user.district : user.assignedDepartment || 'N/A'}
-                        </Badge>
+                    <TableCell>{user.createdAt ? user.createdAt.toDate().toLocaleDateString() : 'N/A'}</TableCell>
+                    <TableCell className="text-right">
+                      <Button variant="ghost">Manage</Button>
                     </TableCell>
-                    <TableCell>{user.createdAt ? format(user.createdAt.toDate(), "dd MMM, yyyy") : 'N/A'}</TableCell>
                 </TableRow>
             )
           })
@@ -143,6 +128,14 @@ export default function UserManagementPage() {
     </Table>
   );
 
+    const titles = {
+        all: { title: "All Users", description: "View and manage all users on the platform." },
+        dept_admin: { title: "Department Admin Management", description: "Create and manage accounts for nodal officers." },
+        dept_sub_member: { title: "Department Members", description: "View all department sub-members." },
+        citizen: { title: "Citizen Accounts", description: "View all registered citizen users." },
+        super_admin: { title: "Super Admins", description: "View all super administrators." },
+    };
+
   return (
     <div className="space-y-6">
         <Tabs value={activeTab} onValueChange={setActiveTab}>
@@ -150,8 +143,8 @@ export default function UserManagementPage() {
                 <CardHeader>
                     <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                         <div>
-                            <CardTitle>User Management</CardTitle>
-                            <CardDescription>View, filter, and manage all users on the platform.</CardDescription>
+                            <CardTitle>{titles[activeTab as keyof typeof titles]?.title || 'User Management'}</CardTitle>
+                            <CardDescription>{titles[activeTab as keyof typeof titles]?.description || 'View and manage users.'}</CardDescription>
                         </div>
                          <div className="flex w-full sm:w-auto items-center gap-2">
                              <CreateDeptAdminModal />
