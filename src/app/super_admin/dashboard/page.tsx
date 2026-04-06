@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState, useMemo } from "react";
@@ -8,8 +9,16 @@ import { db } from "@/lib/firebase/client";
 // UI Components
 import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Loader2, Users, Shield, FileText, CheckCircle } from "lucide-react";
+import { Loader2, Users, Shield, FileText, CheckCircle, BarChart2 } from "lucide-react";
 
+// Chart components
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+  type ChartConfig,
+} from "@/components/ui/chart";
 
 interface UserProfile {
   uid: string;
@@ -22,8 +31,17 @@ interface UserProfile {
 
 interface Complaint {
   id: string;
-  status: "Pending" | "In-Progress" | "Resolved" | "Rejected";
+  category: string;
+  status: "Pending" | "In-Progress" | "Resolved" | "Rejected" | "Re-assignment Requested";
 }
+
+const departmentChartConfig = {
+  complaints: {
+    label: "Complaints",
+    color: "hsl(var(--chart-1))",
+  },
+} satisfies ChartConfig;
+
 
 export default function SuperAdminDashboard() {
   const { toast } = useToast();
@@ -77,6 +95,18 @@ export default function SuperAdminDashboard() {
     };
   }, [allUsers, allComplaints]);
   
+  const complaintsByDept = useMemo(() => {
+    const counts = allComplaints.reduce((acc, complaint) => {
+      const category = complaint.category || "Other";
+      acc[category] = (acc[category] || 0) + 1;
+      return acc;
+    }, {} as Record<string, number>);
+
+    return Object.entries(counts).map(([name, value]) => ({
+      name,
+      complaints: value,
+    })).sort((a, b) => b.complaints - a.complaints);
+  }, [allComplaints]);
 
   return (
     <div className="mx-auto grid w-full max-w-7xl items-start gap-6">
@@ -124,13 +154,57 @@ export default function SuperAdminDashboard() {
             </Card>
         </div>
         
-         {/* Placeholder for more dashboard widgets */}
-        <Card className="flex items-center justify-center h-64 border-dashed">
-             <div className="text-center">
-                 <h3 className="text-lg font-medium text-muted-foreground">More Analytics Coming Soon</h3>
-                 <p className="text-sm text-muted-foreground">Check out the <Link href="/super_admin/users" className="text-primary underline">User Management</Link> page.</p>
-             </div>
-        </Card>
+         <div className="grid gap-6 lg:grid-cols-2">
+            <Card>
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                        <BarChart2 className="h-5 w-5 text-muted-foreground" />
+                        <span>Complaints by Department</span>
+                    </CardTitle>
+                    <CardDescription>
+                        A breakdown of total grievances assigned to each department.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent>
+                    {!loadingData && complaintsByDept.length > 0 ? (
+                        <ChartContainer config={departmentChartConfig} className="h-[300px] w-full">
+                            <BarChart data={complaintsByDept} accessibilityLayer margin={{ top: 5, right: 20, left: -5, bottom: 5 }}>
+                                <CartesianGrid vertical={false} />
+                                <XAxis
+                                    dataKey="name"
+                                    tickLine={false}
+                                    axisLine={false}
+                                    tickMargin={8}
+                                    tickFormatter={(value) => value.substring(0, 10)}
+                                />
+                                <YAxis
+                                    tickLine={false}
+                                    axisLine={false}
+                                    allowDecimals={false}
+                                />
+                                <ChartTooltip
+                                    cursor={true}
+                                    content={<ChartTooltipContent indicator="dot" />}
+                                />
+                                <Bar dataKey="complaints" fill="var(--color-complaints)" radius={[4, 4, 0, 0]} />
+                            </BarChart>
+                        </ChartContainer>
+                    ) : (
+                        <div className="flex h-[300px] w-full flex-col items-center justify-center text-center">
+                            <Loader2 className="h-8 w-8 text-muted-foreground animate-spin" />
+                            <p className="mt-4 text-sm font-medium text-muted-foreground">Loading chart data...</p>
+                        </div>
+                    )}
+                </CardContent>
+            </Card>
+            <Card className="flex items-center justify-center h-full border-dashed">
+                <div className="text-center">
+                    <h3 className="text-lg font-medium text-muted-foreground">User Analytics</h3>
+                    <p className="text-sm text-muted-foreground">More user-based stats coming soon.</p>
+                     <p className="text-sm text-muted-foreground mt-4">Visit the <Link href="/super_admin/users" className="text-primary underline">User Management</Link> page.</p>
+                </div>
+            </Card>
+        </div>
     </div>
   );
 }
