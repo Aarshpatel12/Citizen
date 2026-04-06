@@ -3,6 +3,7 @@
 import { useEffect, useState, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
+import dynamic from 'next/dynamic';
 import { collection, query, where, Timestamp, updateDoc, serverTimestamp, doc, getDocs } from "firebase/firestore";
 import { getStorage, ref as storageRef, uploadString, getDownloadURL } from "firebase/storage";
 import { db, storage } from "@/lib/firebase/client";
@@ -23,35 +24,23 @@ import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { Separator } from "@/components/ui/separator";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 
 // Icons
-import { Loader2, FileText, CheckCircle, Clock, MoreHorizontal, AlertTriangle, ServerCrash, Search, ListFilter, Calendar as CalendarIcon, X, Upload, Trash2, ArrowRightLeft, FileWarning } from "lucide-react";
+import { Loader2, FileText, CheckCircle, Clock, MoreHorizontal, AlertTriangle, ServerCrash, Search, ListFilter, Calendar as CalendarIcon, X, Upload, Trash2, ArrowRightLeft, FileWarning, Map, List } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 
-// App Context
+// App Context & Types
 import { useAppPortal } from "@/contexts/AppPortalContext";
+import type { Complaint } from "@/lib/types";
 
+// Dynamic import for Map component
+const ComplaintMap = dynamic(() => import('@/components/shared/complaint-map'), {
+  ssr: false,
+  loading: () => <Skeleton className="h-[60vh] w-full" />,
+});
 
-interface Complaint {
-  id: string;
-  userId: string;
-  applicationNumber: string;
-  title: string;
-  userName: string;
-  category: string;
-  status: "Pending" | "In-Progress" | "Resolved" | "Rejected" | "Re-assignment Requested";
-  createdAt: Timestamp;
-  priority?: "High" | "Medium" | "Low";
-  deadline?: string;
-  departmentRemarks?: string;
-  location?: string;
-  resolutionSummary?: string;
-  resolutionPhotoURL?: string;
-  reassignmentReason?: string;
-  suggestedDepartment?: string;
-  reassignmentRemarks?: string;
-}
 
 const statusStyles: Record<Complaint["status"], string> = {
     Pending: "bg-amber-100 text-amber-800 border-amber-200",
@@ -412,137 +401,152 @@ export default function DepartmentDashboard() {
             </Card>
         </div>
 
-        {/* Complaints Table */}
-        <Card>
-            <CardHeader>
-                <CardTitle>Assigned Grievances</CardTitle>
-                <CardDescription>Complaints that require your department's attention.</CardDescription>
-                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 pt-4">
-                    <div className="relative flex-grow">
-                        <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                        <Input
-                            placeholder="Search by ID, title, name, or location..."
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                            className="pl-8 w-full"
-                        />
-                    </div>
-                    <Popover>
-                        <PopoverTrigger asChild>
-                            <Button
-                                variant={"outline"}
-                                className={cn(
-                                    "w-full sm:w-auto justify-start text-left font-normal",
-                                    !dateFilter && "text-muted-foreground"
-                                )}
-                            >
-                                <CalendarIcon className="mr-2 h-4 w-4" />
-                                {dateFilter ? format(dateFilter, "PPP") : <span>Filter by date</span>}
-                            </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0" align="start">
-                            <Calendar mode="single" selected={dateFilter} onSelect={setDateFilter} initialFocus />
-                        </PopoverContent>
-                    </Popover>
+        {/* Complaints Table & Map */}
+        <Tabs defaultValue="list">
+          <div className="flex justify-between items-center mb-4">
+              <TabsList>
+                  <TabsTrigger value="list"><List className="mr-2"/>List View</TabsTrigger>
+                  <TabsTrigger value="map"><Map className="mr-2"/>Map View</TabsTrigger>
+              </TabsList>
+              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+                  <div className="relative flex-grow">
+                      <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                      <Input
+                          placeholder="Search by ID, title, name, or location..."
+                          value={searchTerm}
+                          onChange={(e) => setSearchTerm(e.target.value)}
+                          className="pl-8 w-full"
+                      />
+                  </div>
+                  <Popover>
+                      <PopoverTrigger asChild>
+                          <Button
+                              variant={"outline"}
+                              className={cn(
+                                  "w-full sm:w-auto justify-start text-left font-normal",
+                                  !dateFilter && "text-muted-foreground"
+                              )}
+                          >
+                              <CalendarIcon className="mr-2 h-4 w-4" />
+                              {dateFilter ? format(dateFilter, "PPP") : <span>Filter by date</span>}
+                          </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-0" align="start">
+                          <Calendar mode="single" selected={dateFilter} onSelect={setDateFilter} initialFocus />
+                      </PopoverContent>
+                  </Popover>
 
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                            <Button variant="outline" className="w-full sm:w-auto">
-                                <ListFilter className="mr-2 h-4 w-4" />
-                                Filters
-                            </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                            <DropdownMenuLabel>Status</DropdownMenuLabel>
-                            <DropdownMenuRadioGroup value={statusFilter} onValueChange={setStatusFilter}>
-                                <DropdownMenuRadioItem value="All">All</DropdownMenuRadioItem>
-                                <DropdownMenuRadioItem value="Pending">Pending</DropdownMenuRadioItem>
-                                <DropdownMenuRadioItem value="In-Progress">In-Progress</DropdownMenuRadioItem>
-                                <DropdownMenuRadioItem value="Resolved">Resolved</DropdownMenuRadioItem>
-                                <DropdownMenuRadioItem value="Rejected">Rejected</DropdownMenuRadioItem>
-                                <DropdownMenuRadioItem value="Re-assignment Requested">Re-assignment</DropdownMenuRadioItem>
-                            </DropdownMenuRadioGroup>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuLabel>Priority</DropdownMenuLabel>
-                            <DropdownMenuRadioGroup value={priorityFilter} onValueChange={setPriorityFilter}>
-                                <DropdownMenuRadioItem value="All">All</DropdownMenuRadioItem>
-                                <DropdownMenuRadioItem value="High">High</DropdownMenuRadioItem>
-                                <DropdownMenuRadioItem value="Medium">Medium</DropdownMenuRadioItem>
-                                <DropdownMenuRadioItem value="Low">Low</DropdownMenuRadioItem>
-                            </DropdownMenuRadioGroup>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
-                    {hasActiveFilters && (
-                        <Button variant="ghost" onClick={clearFilters} className="text-muted-foreground">
-                            <X className="mr-2 h-4 w-4" />
-                            Clear
-                        </Button>
-                    )}
-                </div>
-            </CardHeader>
-            <CardContent>
-                <Table>
-                <TableHeader>
-                    <TableRow>
-                        <TableHead>Complaint No.</TableHead>
-                        <TableHead>Title</TableHead>
-                        <TableHead>Priority</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead>Submitted By</TableHead>
-                        <TableHead>Submitted On</TableHead>
-                        <TableHead>Deadline</TableHead>
-                        <TableHead className="text-right">Actions</TableHead>
-                    </TableRow>
-                </TableHeader>
-                <TableBody>
-                {filteredComplaints.length > 0 ? (
-                    filteredComplaints.map((c) => (
-                        <TableRow key={c.id} className={cn(c.priority === 'High' && 'bg-red-50/50')}>
-                            <TableCell className="font-medium text-primary">{c.applicationNumber}</TableCell>
-                            <TableCell>{c.title}</TableCell>
-                             <TableCell>
-                                {c.priority ? <Badge variant={c.priority === 'High' ? 'destructive' : c.priority === 'Medium' ? 'secondary' : 'outline'} className="flex items-center gap-1 w-fit"><AlertTriangle className={cn("h-3 w-3", c.priority !== 'High' && "hidden")} />{c.priority}</Badge> : 'N/A'}
-                            </TableCell>
-                            <TableCell>
-                                <Badge className={cn(statusStyles[c.status], "font-medium")}>{c.status}</Badge>
-                            </TableCell>
-                            <TableCell>{c.userName}</TableCell>
-                            <TableCell>{format(c.createdAt.toDate(), "dd MMM, yyyy")}</TableCell>
-                            <TableCell className="text-destructive font-medium">{c.deadline ? format(parseISO(c.deadline), "dd MMM, yyyy") : 'N/A'}</TableCell>
-                            <TableCell className="text-right">
-                                <DropdownMenu>
-                                    <DropdownMenuTrigger asChild>
-                                        <Button variant="ghost" className="h-8 w-8 p-0"><MoreHorizontal className="h-4 w-4" /></Button>
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent align="end">
-                                        <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                                        <DropdownMenuItem onClick={() => router.push(`/dept_admin/complaints/view/${c.id}`)}>View Details</DropdownMenuItem>
-                                        <DropdownMenuItem onClick={() => handleUpdateStatusClick(c)}>Update Status</DropdownMenuItem>
-                                        <DropdownMenuSeparator />
-                                        <DropdownMenuItem 
-                                            onClick={() => handleReassignClick(c)}
-                                            disabled={c.status !== 'Pending'}
-                                            className="text-amber-600 focus:bg-amber-100 focus:text-amber-700"
-                                        >
-                                            <ArrowRightLeft className="mr-2 h-4 w-4" />
-                                            Not My Department
-                                        </DropdownMenuItem>
-                                    </DropdownMenuContent>
-                                </DropdownMenu>
-                            </TableCell>
-                        </TableRow>
-                    ))
-                ) : (
-                    <TableRow>
-                        <TableCell colSpan={8} className="h-24 text-center">
-                            No grievances match your filter criteria.
-                        </TableCell>
-                    </TableRow>
-                )}
-                </TableBody>
-            </Table>
-            </CardContent>
-        </Card>
+                  <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                          <Button variant="outline" className="w-full sm:w-auto">
+                              <ListFilter className="mr-2 h-4 w-4" />
+                              Filters
+                          </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                          <DropdownMenuLabel>Status</DropdownMenuLabel>
+                          <DropdownMenuRadioGroup value={statusFilter} onValueChange={setStatusFilter}>
+                              <DropdownMenuRadioItem value="All">All</DropdownMenuRadioItem>
+                              <DropdownMenuRadioItem value="Pending">Pending</DropdownMenuRadioItem>
+                              <DropdownMenuRadioItem value="In-Progress">In-Progress</DropdownMenuRadioItem>
+                              <DropdownMenuRadioItem value="Resolved">Resolved</DropdownMenuRadioItem>
+                              <DropdownMenuRadioItem value="Rejected">Rejected</DropdownMenuRadioItem>
+                              <DropdownMenuRadioItem value="Re-assignment Requested">Re-assignment</DropdownMenuRadioItem>
+                          </DropdownMenuRadioGroup>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuLabel>Priority</DropdownMenuLabel>
+                          <DropdownMenuRadioGroup value={priorityFilter} onValueChange={setPriorityFilter}>
+                              <DropdownMenuRadioItem value="All">All</DropdownMenuRadioItem>
+                              <DropdownMenuRadioItem value="High">High</DropdownMenuRadioItem>
+                              <DropdownMenuRadioItem value="Medium">Medium</DropdownMenuRadioItem>
+                              <DropdownMenuRadioItem value="Low">Low</DropdownMenuRadioItem>
+                          </DropdownMenuRadioGroup>
+                      </DropdownMenuContent>
+                  </DropdownMenu>
+                  {hasActiveFilters && (
+                      <Button variant="ghost" onClick={clearFilters} className="text-muted-foreground">
+                          <X className="mr-2 h-4 w-4" />
+                          Clear
+                      </Button>
+                  )}
+              </div>
+          </div>
+            <TabsContent value="list">
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Assigned Grievances</CardTitle>
+                        <CardDescription>Complaints that require your department's attention.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Complaint No.</TableHead>
+                                <TableHead>Title</TableHead>
+                                <TableHead>Priority</TableHead>
+                                <TableHead>Status</TableHead>
+                                <TableHead>Submitted By</TableHead>
+                                <TableHead>Submitted On</TableHead>
+                                <TableHead>Deadline</TableHead>
+                                <TableHead className="text-right">Actions</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                        {filteredComplaints.length > 0 ? (
+                            filteredComplaints.map((c) => (
+                                <TableRow key={c.id} className={cn(c.priority === 'High' && 'bg-red-50/50')}>
+                                    <TableCell className="font-medium text-primary">{c.applicationNumber}</TableCell>
+                                    <TableCell>{c.title}</TableCell>
+                                    <TableCell>
+                                        {c.priority ? <Badge variant={c.priority === 'High' ? 'destructive' : c.priority === 'Medium' ? 'secondary' : 'outline'} className="flex items-center gap-1 w-fit"><AlertTriangle className={cn("h-3 w-3", c.priority !== 'High' && "hidden")} />{c.priority}</Badge> : 'N/A'}
+                                    </TableCell>
+                                    <TableCell>
+                                        <Badge className={cn(statusStyles[c.status], "font-medium")}>{c.status}</Badge>
+                                    </TableCell>
+                                    <TableCell>{c.userName}</TableCell>
+                                    <TableCell>{format(c.createdAt.toDate(), "dd MMM, yyyy")}</TableCell>
+                                    <TableCell className="text-destructive font-medium">{c.deadline ? format(parseISO(c.deadline), "dd MMM, yyyy") : 'N/A'}</TableCell>
+                                    <TableCell className="text-right">
+                                        <DropdownMenu>
+                                            <DropdownMenuTrigger asChild>
+                                                <Button variant="ghost" className="h-8 w-8 p-0"><MoreHorizontal className="h-4 w-4" /></Button>
+                                            </DropdownMenuTrigger>
+                                            <DropdownMenuContent align="end">
+                                                <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                                                <DropdownMenuItem onClick={() => router.push(`/dept_admin/complaints/view/${c.id}`)}>View Details</DropdownMenuItem>
+                                                <DropdownMenuItem onClick={() => handleUpdateStatusClick(c)}>Update Status</DropdownMenuItem>
+                                                <DropdownMenuSeparator />
+                                                <DropdownMenuItem 
+                                                    onClick={() => handleReassignClick(c)}
+                                                    disabled={c.status !== 'Pending'}
+                                                    className="text-amber-600 focus:bg-amber-100 focus:text-amber-700"
+                                                >
+                                                    <ArrowRightLeft className="mr-2 h-4 w-4" />
+                                                    Not My Department
+                                                </DropdownMenuItem>
+                                            </DropdownMenuContent>
+                                        </DropdownMenu>
+                                    </TableCell>
+                                </TableRow>
+                            ))
+                        ) : (
+                            <TableRow>
+                                <TableCell colSpan={8} className="h-24 text-center">
+                                    No grievances match your filter criteria.
+                                </TableCell>
+                            </TableRow>
+                        )}
+                        </TableBody>
+                    </Table>
+                    </CardContent>
+                </Card>
+            </TabsContent>
+             <TabsContent value="map">
+                <Card className="h-[70vh]">
+                  <ComplaintMap complaints={filteredComplaints} />
+                </Card>
+            </TabsContent>
+        </Tabs>
       </div>
 
        {/* Update Status Modal */}

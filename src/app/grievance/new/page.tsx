@@ -68,6 +68,7 @@ export default function NewGrievancePage() {
   const [recordedVideo, setRecordedVideo] = useState<string | null>(null);
   const [isListening, setIsListening] = useState(false);
   const [isGettingLocation, setIsGettingLocation] = useState(false);
+  const [coordinates, setCoordinates] = useState<{lat: number, lng: number} | null>(null);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -376,6 +377,7 @@ export default function NewGrievancePage() {
     navigator.geolocation.getCurrentPosition(
       async (position) => {
         const { latitude, longitude } = position.coords;
+        setCoordinates({ lat: latitude, lng: longitude });
         try {
           const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
           if (!apiKey) {
@@ -495,6 +497,7 @@ export default function NewGrievancePage() {
         description: values.description,
         category: values.category,
         location: values.location || null,
+        coordinates: coordinates,
         photoURL: photoURL,
         videoURL: videoURL,
         status: 'Pending',
@@ -665,7 +668,7 @@ export default function NewGrievancePage() {
                                 </div>
                             </FormControl>
                             <FormDescription>
-                                Click the button to automatically find and add your current address.
+                                Click the button to automatically find and add your current address. This is required for map view.
                             </FormDescription>
                             <FormMessage />
                         </FormItem>
