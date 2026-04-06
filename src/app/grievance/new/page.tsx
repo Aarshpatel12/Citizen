@@ -58,7 +58,7 @@ export default function NewGrievancePage() {
   const [isCategorizing, startCategorizing] = useTransition();
   const [isCheckingSimilar, startCheckingSimilar] = useTransition();
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [newComplaintId, setNewComplaintId] = useState<string | null>(null);
+  const [displayComplaintNumber, setDisplayComplaintNumber] = useState<string | null>(null);
 
   const [similarComplaints, setSimilarComplaints] = useState<SuggestSimilarGrievanceOutput>([]);
   
@@ -466,19 +466,22 @@ export default function NewGrievancePage() {
 
       let photoURL = null;
       if (values.photo) {
-          const photoStorageRef = storageRef(storage, `complaints/${user.uid}/${complaintId}/photo.jpg`);
+          const photoStorageRef = storageRef(storage, `complaints/${complaintId}/${user.uid}/photo.jpg`);
           await uploadString(photoStorageRef, values.photo, 'data_url');
           photoURL = await getDownloadURL(photoStorageRef);
       }
 
       let videoURL = null;
       if (values.video) {
-          const videoStorageRef = storageRef(storage, `complaints/${user.uid}/${complaintId}/video.webm`);
+          const videoStorageRef = storageRef(storage, `complaints/${complaintId}/${user.uid}/video.webm`);
           await uploadString(videoStorageRef, values.video, 'data_url');
           videoURL = await getDownloadURL(videoStorageRef);
       }
+      
+      const generatedComplaintNumber = `CN-${String(Date.now()).slice(-6)}`;
 
       const complaintData = {
+        complaintNumber: generatedComplaintNumber,
         userId: user.uid,
         userName: userProfile.fullName,
         userDistrict: userProfile.district,
@@ -495,11 +498,11 @@ export default function NewGrievancePage() {
 
       await setDoc(newComplaintRef, complaintData);
 
-      setNewComplaintId(complaintId);
+      setDisplayComplaintNumber(generatedComplaintNumber);
 
       toast({
         title: "Complaint Submitted!",
-        description: `Your grievance (ID: ${complaintId}) has been lodged.`,
+        description: `Your grievance (${generatedComplaintNumber}) has been lodged.`,
         variant: "default",
       });
 
@@ -911,9 +914,9 @@ export default function NewGrievancePage() {
                       <Check className="h-8 w-8 text-green-600" />
                   </div>
                   <h2 className="text-2xl font-bold tracking-tight">Complaint Lodged Successfully!</h2>
-                   {newComplaintId && (
+                   {displayComplaintNumber && (
                     <p className="mt-2 text-muted-foreground">
-                        Your Complaint ID is: <span className="font-bold text-primary">{newComplaintId}</span>
+                        Your Complaint Number is: <span className="font-bold text-primary">{displayComplaintNumber}</span>
                     </p>
                    )}
                   <p className="mt-1 text-muted-foreground">
@@ -929,7 +932,7 @@ export default function NewGrievancePage() {
                             localStorage.removeItem('newGrievanceFormData');
                           }
                           setStep(1);
-                          setNewComplaintId(null);
+                          setDisplayComplaintNumber(null);
                         }}>
                           Lodge Another Complaint
                       </Button>
@@ -940,11 +943,5 @@ export default function NewGrievancePage() {
       </div>
   );
 }
-
-    
-
-    
-
-
 
     
