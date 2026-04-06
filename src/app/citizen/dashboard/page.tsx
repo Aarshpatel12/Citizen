@@ -219,11 +219,7 @@ export default function CitizenDashboardPage() {
   if (loading) {
     return (
       <div className="space-y-6">
-        <div className="flex items-center justify-between">
-           <div>
-            <Skeleton className="h-8 w-48 mb-2" />
-            <Skeleton className="h-4 w-64" />
-          </div>
+        <div className="flex items-center justify-end">
           <Skeleton className="h-11 w-48 hidden sm:block" />
         </div>
 
@@ -277,11 +273,7 @@ export default function CitizenDashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight md:text-3xl">My Dashboard</h1>
-          <p className="text-muted-foreground mt-1">Welcome back, {userProfile?.fullName}</p>
-        </div>
+      <div className="flex items-center justify-end">
         <Button asChild size="lg" className="hidden sm:inline-flex">
           <Link href="/grievance/new">
             <PlusCircle className="mr-2 h-4 w-4" /> Lodge New Complaint
