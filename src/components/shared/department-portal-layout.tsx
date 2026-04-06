@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { FileWarning, LayoutGrid, Loader2, LogOut, PanelLeft, Settings, Shield, Bell, Search, Command } from "lucide-react";
+import { FileWarning, LayoutGrid, Loader2, LogOut, PanelLeft, Settings, Shield, Bell, Search, Command, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { AppPortalContext, UserProfile } from "@/contexts/AppPortalContext";
@@ -106,6 +106,7 @@ export default function DepartmentPortalLayout({ children }: { children: React.R
 
   const getPageTitle = () => {
     if (pathname === "/dept_admin/dashboard") return `${userProfile?.assignedDepartment || ''} Dept. Dashboard`;
+    if (pathname.includes("/dept_admin/team")) return "Team Management";
     if (pathname.includes("/dept_admin/settings")) return "Department Settings";
     return "Department Portal";
   };
@@ -156,6 +157,7 @@ export default function DepartmentPortalLayout({ children }: { children: React.R
                 <span className="sr-only">CivicConnect</span>
               </Link>
               <NavLink href="/dept_admin/dashboard" icon={LayoutGrid} label="Dashboard" />
+              <NavLink href="/dept_admin/team" icon={Users} label="Team Management" />
             </nav>
             <nav className="mt-auto flex flex-col items-center gap-4 px-2 py-4">
               <NavLink href="/dept_admin/settings" icon={Settings} label="Settings" />
@@ -182,6 +184,7 @@ export default function DepartmentPortalLayout({ children }: { children: React.R
                           <span className="sr-only">CivicConnect</span>
                         </Link>
                         <MobileNavLink href="/dept_admin/dashboard" icon={LayoutGrid} label="Dashboard" />
+                        <MobileNavLink href="/dept_admin/team" icon={Users} label="Team Management" />
                         <MobileNavLink href="/dept_admin/settings" icon={Settings} label="Settings" />
                       </nav>
                     </SheetContent>

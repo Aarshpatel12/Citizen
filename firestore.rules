@@ -12,16 +12,26 @@ service cloud.firestore {
     return request.auth != null && userDoc.role == 'dept_admin' && userDoc.assignedDepartment == department;
   }
 
+  // Helper function to check if user is an admin or sub-member for a department
+  function isDeptStaff(department) {
+    let userDoc = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    return request.auth != null && (userDoc.role == 'dept_admin' || userDoc.role == 'dept_sub_member') && userDoc.assignedDepartment == department;
+  }
+
   match /databases/{database}/documents {
     match /users/{userId} {
-      // Allow user to create their own profile, or a super admin to create a dept_admin
+      // Allow user to create their own profile, a super admin to create a dept_admin,
+      // or a dept_admin to create a sub-member.
       allow create: if request.auth != null && (
         (request.auth.uid == userId && request.resource.data.uid == request.auth.uid) ||
-        (isSuperAdmin() && request.resource.data.role == 'dept_admin')
+        (isSuperAdmin() && request.resource.data.role == 'dept_admin') ||
+        (isDeptAdmin(request.resource.data.assignedDepartment) && request.resource.data.role == 'dept_sub_member')
       );
 
       // A user can read their own document. A super admin can read any user document.
-      allow read: if (request.auth != null && request.auth.uid == userId) || isSuperAdmin();
+      // A dept admin can read profiles of their sub-members.
+      allow read: if (request.auth != null && request.auth.uid == userId) || isSuperAdmin() ||
+                   (isDeptAdmin(resource.data.assignedDepartment) && resource.data.role == 'dept_sub_member');
       
       // A user can update their own document. A super admin can also update any document.
       allow update: if (request.auth != null && request.auth.uid == userId) || isSuperAdmin();
@@ -34,13 +44,13 @@ service cloud.firestore {
       // Any authenticated user can create a complaint, as long as they are the owner.
       allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
       
-      // The user who created it, the assigned dept admin, or a super admin can read it.
-      allow read: if (request.auth != null && (resource.data.userId == request.auth.uid || isDeptAdmin(resource.data.category))) || isSuperAdmin();
+      // The user who created it, the assigned dept staff, or a super admin can read it.
+      allow read: if (request.auth != null && (resource.data.userId == request.auth.uid || isDeptStaff(resource.data.category))) || isSuperAdmin();
       
       // User can update their own complaint only if its status is 'Pending'.
-      // Dept Admin can update a complaint if it is in their department.
+      // Dept Staff can update a complaint if it is in their department.
       allow update: if (request.auth != null && resource.data.userId == request.auth.uid && resource.data.status == 'Pending') || 
-                     isDeptAdmin(resource.data.category);
+                     isDeptStaff(resource.data.category);
       
       // User can withdraw (delete) their own complaint only if its status is 'Pending'. Dept admin cannot delete.
       allow delete: if request.auth != null && resource.data.userId == request.auth.uid && resource.data.status == 'Pending';
