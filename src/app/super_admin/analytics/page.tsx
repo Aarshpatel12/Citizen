@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState, useMemo } from "react";
@@ -42,9 +43,10 @@ import {
 
 
 // Chart components
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis, Cell, Pie, PieChart, Tooltip as ChartTooltip } from "recharts";
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis, Cell, Pie, PieChart } from "recharts";
 import {
   ChartContainer,
+  ChartTooltip,
   ChartTooltipContent,
   ChartLegend,
   ChartLegendContent,
@@ -226,14 +228,20 @@ export default function AnalyticsPage() {
     
     const counts = filteredComplaints.reduce((acc, complaint) => {
       const category = complaint.category || "Other";
-      acc[category] = (acc[category] || 0) + 1;
+      if (!acc[category]) {
+          acc[category] = { name: category, Pending: 0, "In-Progress": 0, Resolved: 0, Rejected: 0, "Re-assignment Requested": 0 };
+      }
+      if (complaint.status in acc[category]) {
+        acc[category][complaint.status]++;
+      }
       return acc;
-    }, {} as Record<string, number>);
+    }, {} as Record<string, { name: string; Pending: number; "In-Progress": number; Resolved: number; Rejected: number; "Re-assignment Requested": number; }>);
 
-    return Object.entries(counts).map(([name, value]) => ({
-      name,
-      complaints: value,
-    })).sort((a, b) => b.complaints - a.complaints);
+    return Object.values(counts).sort((a, b) => {
+        const totalA = a.Pending + a["In-Progress"] + a.Resolved + a.Rejected + a["Re-assignment Requested"];
+        const totalB = b.Pending + b["In-Progress"] + b.Resolved + b.Rejected + b["Re-assignment Requested"];
+        return totalB - totalA;
+    });
   }, [filteredComplaints, selectedDept]);
 
   // Memoized calculation for status breakdown (for single department view)
@@ -334,7 +342,7 @@ export default function AnalyticsPage() {
             </CardTitle>
             <CardDescription>
               {selectedDept === 'All' 
-                ? 'Total number of grievances received by each department.'
+                ? 'Breakdown of grievances by status for each department.'
                 : `Key metrics and status breakdown for grievances in the ${selectedDept} department.`
               }
             </CardDescription>
@@ -410,7 +418,7 @@ export default function AnalyticsPage() {
               {selectedDept === 'All' ? (
                 // Global View: Workload comparison chart
                 complaintsByDept.length > 0 ? (
-                  <ChartContainer config={departmentChartConfig} className="h-[450px] w-full">
+                  <ChartContainer config={statusChartConfig} className="h-[450px] w-full">
                     <BarChart
                       data={complaintsByDept}
                       layout="vertical"
@@ -428,12 +436,17 @@ export default function AnalyticsPage() {
                         className="text-xs"
                         width={120}
                       />
-                      <XAxis type="number" dataKey="complaints" />
+                      <XAxis type="number" hide stacked />
                       <ChartTooltip
                         cursor={true}
                         content={<ChartTooltipContent indicator="dot" />}
                       />
-                      <Bar dataKey="complaints" fill="var(--color-complaints)" radius={[0, 4, 4, 0]} />
+                      <ChartLegend content={<ChartLegendContent />} />
+                      <Bar dataKey="Resolved" stackId="a" fill="var(--color-Resolved)" radius={0} />
+                      <Bar dataKey="In-Progress" stackId="a" fill="var(--color-In-Progress)" radius={0} />
+                      <Bar dataKey="Pending" stackId="a" fill="var(--color-Pending)" radius={0} />
+                      <Bar dataKey="Re-assignment Requested" stackId="a" fill="var(--color-Re-assignment Requested)" radius={0} />
+                      <Bar dataKey="Rejected" stackId="a" fill="var(--color-Rejected)" radius={[0, 4, 4, 0]} />
                     </BarChart>
                   </ChartContainer>
                 ) : (
