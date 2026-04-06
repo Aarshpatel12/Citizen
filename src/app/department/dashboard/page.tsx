@@ -1,113 +1,306 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { onAuthStateChanged, User } from "firebase/auth";
-import { doc, getDoc } from "firebase/firestore";
+import { doc, getDoc, collection, query, where, onSnapshot, Timestamp, updateDoc, serverTimestamp } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase/client";
+import { format, parseISO } from "date-fns";
+import { cn } from "@/lib/utils";
+
+// UI Components
 import { useToast } from "@/hooks/use-toast";
-
-import { Header } from "@/components/shared/header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Loader2 } from "lucide-react";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 
+// Icons
+import { Loader2, FileText, CheckCircle, Clock, MoreHorizontal, AlertTriangle } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
+
+// Data types
 interface UserProfile {
+  fullName: string;
+  email: string;
   role: string;
+  assignedDepartment: string;
 }
+
+interface Complaint {
+  id: string;
+  applicationNumber: string;
+  title: string;
+  userName: string;
+  category: string;
+  status: "Pending" | "In-Progress" | "Resolved" | "Rejected";
+  createdAt: Timestamp;
+  priority?: "High" | "Medium" | "Low";
+  deadline?: string;
+  departmentRemarks?: string;
+}
+
+const statusStyles: Record<Complaint["status"], string> = {
+    Pending: "bg-amber-100 text-amber-800 border-amber-200",
+    "In-Progress": "bg-blue-100 text-blue-800 border-blue-200",
+    Resolved: "bg-green-100 text-green-800 border-green-200",
+    Rejected: "bg-red-100 text-red-800 border-red-200",
+};
 
 export default function DepartmentDashboard() {
   const router = useRouter();
   const { toast } = useToast();
 
-  const [authInitialized, setAuthInitialized] = useState(false);
-  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
-  const [profileStatus, setProfileStatus] = useState<"loading" | "loaded" | "error" | "role-mismatch">("loading");
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
+  const [complaints, setComplaints] = useState<Complaint[]>([]);
+  const [loading, setLoading] = useState(true);
+  
+  const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
+  const [selectedComplaint, setSelectedComplaint] = useState<Complaint | null>(null);
+  const [newStatus, setNewStatus] = useState<Complaint['status'] | ''>('');
+  const [remarks, setRemarks] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      setFirebaseUser(user);
-      setAuthInitialized(true);
-    });
-    return () => unsubscribe();
-  }, []);
-
-  useEffect(() => {
-    if (!authInitialized) return;
-
-    if (firebaseUser) {
-      setProfileStatus("loading");
-      getDoc(doc(db, "users", firebaseUser.uid))
-        .then((docSnap) => {
-          if (docSnap.exists()) {
-            const userData = docSnap.data() as UserProfile;
-            if (userData.role === "dept_admin") {
-              setProfileStatus("loaded");
-            } else {
-              setProfileStatus("role-mismatch");
-              router.replace(`/${userData.role}/dashboard`);
-            }
-          } else {
-            setProfileStatus("error");
-            toast({ variant: "destructive", title: "Profile Data Missing" });
-            auth.signOut();
+    // Auth state is handled by layout, but we need the profile data.
+    const unsubscribeAuth = onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        try {
+          const userDoc = await getDoc(doc(db, "users", user.uid));
+          if (userDoc.exists()) {
+            setUserProfile(userDoc.data() as UserProfile);
           }
-        })
-        .catch((err) => {
-          console.error("Firestore error:", err);
-          setProfileStatus("error");
-          toast({ variant: "destructive", title: "Error fetching profile" });
-          auth.signOut();
-        });
-    } else {
-      router.replace("/login");
+        } catch (error) {
+          console.error("Error fetching user profile:", error);
+        }
+      }
+    });
+    return () => unsubscribeAuth();
+  }, []);
+  
+  useEffect(() => {
+    if (!userProfile?.assignedDepartment) {
+        if(userProfile) setLoading(false);
+        return;
     }
-  }, [authInitialized, firebaseUser, router, toast]);
 
-  if (!authInitialized || (firebaseUser && profileStatus === "loading")) {
-    return (
-      <div className="flex min-h-screen w-full flex-col items-center justify-center bg-muted/40 gap-4 text-center px-4">
-        <Loader2 className="h-10 w-10 animate-spin text-primary" />
-        <h1 className="text-xl font-semibold">Loading Dept. Admin Dashboard</h1>
-        <p className="text-sm text-muted-foreground max-w-sm">Verifying credentials and fetching data...</p>
-      </div>
+    setLoading(true);
+    const complaintsQuery = query(
+        collection(db, "complaints"), 
+        where("category", "==", userProfile.assignedDepartment)
     );
-  }
 
-  if (profileStatus === "loaded") {
+    const unsubscribeComplaints = onSnapshot(complaintsQuery, (snapshot) => {
+        const deptComplaints = snapshot.docs.map((doc) => ({
+            id: doc.id,
+            ...doc.data(),
+        } as Complaint)).sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis());
+        setComplaints(deptComplaints);
+        setLoading(false);
+    }, (error) => {
+        console.error("Error fetching complaints:", error);
+        toast({variant: 'destructive', title: "Error loading complaints"});
+        setLoading(false);
+    });
+
+    return () => unsubscribeComplaints();
+  }, [userProfile, toast]);
+
+  const dashboardStats = useMemo(() => {
+    const total = complaints.length;
+    const pending = complaints.filter(c => c.status === 'Pending').length;
+    const inProgress = complaints.filter(c => c.status === 'In-Progress').length;
+    const resolved = complaints.filter(c => c.status === 'Resolved').length;
+    return { total, pending, inProgress, resolved };
+  }, [complaints]);
+
+  const handleUpdateStatusClick = (complaint: Complaint) => {
+    setSelectedComplaint(complaint);
+    setNewStatus(complaint.status);
+    setRemarks(complaint.departmentRemarks || '');
+    setIsUpdateModalOpen(true);
+  };
+  
+  const handleUpdateSubmit = async () => {
+    if (!selectedComplaint || !newStatus) return;
+
+    setIsSubmitting(true);
+    try {
+        const complaintRef = doc(db, "complaints", selectedComplaint.id);
+        await updateDoc(complaintRef, {
+            status: newStatus,
+            departmentRemarks: remarks,
+            updatedAt: serverTimestamp()
+        });
+        toast({ title: "Status Updated", description: `Complaint #${selectedComplaint.applicationNumber} is now '${newStatus}'.` });
+    } catch(error) {
+        console.error("Failed to update status: ", error);
+        toast({ variant: 'destructive', title: 'Update Failed', description: 'Could not update the complaint status.' });
+    } finally {
+        setIsSubmitting(false);
+        setIsUpdateModalOpen(false);
+        setSelectedComplaint(null);
+    }
+  };
+
+
+  if (loading) {
     return (
-      <div className="flex min-h-screen w-full flex-col bg-muted/40">
-        <Header />
-        <main className="flex-1 p-4 sm:px-6 sm:py-0 md:gap-8 md:p-10">
-          <div className="mx-auto grid w-full max-w-6xl gap-2">
-            <h1 className="font-headline text-3xl font-semibold">Dept. Admin Dashboard</h1>
-            <p className="text-muted-foreground">
-              Manage grievances assigned to your department.
-            </p>
-          </div>
-          <div className="mx-auto grid w-full max-w-6xl items-start gap-6 mt-6">
-            <Card>
-              <CardHeader>
-                <CardTitle>Assigned Grievances</CardTitle>
-                <CardDescription>Complaints that require your department's attention.</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="text-center py-20 border-2 border-dashed rounded-lg bg-card">
-                  <h3 className="text-lg font-semibold text-muted-foreground">Grievance Management Panel Under Construction</h3>
-                  <p className="text-sm text-muted-foreground mt-2">Functionality to view and update grievances will be available here.</p>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        </main>
+      <div className="space-y-6">
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-28" />)}
+        </div>
+        <Skeleton className="h-96" />
       </div>
-    );
+    )
   }
 
   return (
-    <div className="flex min-h-screen w-full flex-col items-center justify-center bg-muted/40 gap-4 text-center px-4">
-      <Loader2 className="h-10 w-10 animate-spin text-primary" />
-      <h1 className="text-xl font-semibold">Redirecting...</h1>
-    </div>
+    <>
+      <div className="mx-auto grid w-full max-w-7xl gap-6">
+        {/* Stats */}
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <Card>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Total Assigned</CardTitle>
+                <FileText className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                <div className="text-2xl font-bold">{dashboardStats.total}</div>
+                </CardContent>
+            </Card>
+             <Card>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Pending Review</CardTitle>
+                <Clock className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                <div className="text-2xl font-bold">{dashboardStats.pending}</div>
+                </CardContent>
+            </Card>
+             <Card>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">In-Progress</CardTitle>
+                <Loader2 className="h-4 w-4 text-muted-foreground animate-spin" />
+                </CardHeader>
+                <CardContent>
+                <div className="text-2xl font-bold">{dashboardStats.inProgress}</div>
+                </CardContent>
+            </Card>
+            <Card>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Resolved</CardTitle>
+                <CheckCircle className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                <div className="text-2xl font-bold">{dashboardStats.resolved}</div>
+                </CardContent>
+            </Card>
+        </div>
+
+        {/* Complaints Table */}
+        <Card>
+            <CardHeader>
+                <CardTitle>Assigned Grievances</CardTitle>
+                <CardDescription>Complaints that require your department's attention.</CardDescription>
+            </CardHeader>
+            <CardContent>
+                <Table>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead>Complaint No.</TableHead>
+                        <TableHead>Title</TableHead>
+                        <TableHead>Priority</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Submitted By</TableHead>
+                        <TableHead>Submitted On</TableHead>
+                        <TableHead>Deadline</TableHead>
+                        <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                {complaints.length > 0 ? (
+                    complaints.map((c) => (
+                        <TableRow key={c.id} className={cn(c.priority === 'High' && 'bg-red-50/50')}>
+                            <TableCell className="font-medium text-primary">{c.applicationNumber}</TableCell>
+                            <TableCell>{c.title}</TableCell>
+                             <TableCell>
+                                {c.priority ? <Badge variant={c.priority === 'High' ? 'destructive' : c.priority === 'Medium' ? 'secondary' : 'outline'} className="flex items-center gap-1 w-fit"><AlertTriangle className={cn("h-3 w-3", c.priority !== 'High' && "hidden")} />{c.priority}</Badge> : 'N/A'}
+                            </TableCell>
+                            <TableCell>
+                                <Badge className={cn(statusStyles[c.status], "font-medium")}>{c.status}</Badge>
+                            </TableCell>
+                            <TableCell>{c.userName}</TableCell>
+                            <TableCell>{format(c.createdAt.toDate(), "dd MMM, yyyy")}</TableCell>
+                            <TableCell className="text-destructive font-medium">{c.deadline ? format(parseISO(c.deadline), "dd MMM, yyyy") : 'N/A'}</TableCell>
+                            <TableCell className="text-right">
+                                <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                        <Button variant="ghost" className="h-8 w-8 p-0"><MoreHorizontal className="h-4 w-4" /></Button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end">
+                                        <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                                        <DropdownMenuItem onClick={() => router.push(`/grievance/view/${c.id}`)}>View Details</DropdownMenuItem>
+                                        <DropdownMenuItem onClick={() => handleUpdateStatusClick(c)}>Update Status</DropdownMenuItem>
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
+                            </TableCell>
+                        </TableRow>
+                    ))
+                ) : (
+                    <TableRow>
+                        <TableCell colSpan={8} className="h-24 text-center">
+                            No grievances assigned to your department yet.
+                        </TableCell>
+                    </TableRow>
+                )}
+                </TableBody>
+            </Table>
+            </CardContent>
+        </Card>
+      </div>
+
+       {/* Update Status Modal */}
+      <Dialog open={isUpdateModalOpen} onOpenChange={setIsUpdateModalOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Update Status for #{selectedComplaint?.applicationNumber}</DialogTitle>
+            <DialogDescription>{selectedComplaint?.title}</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="grid grid-cols-4 items-center gap-4">
+                <label htmlFor="status-select" className="text-right">Status</label>
+                <Select value={newStatus} onValueChange={(value) => setNewStatus(value as Complaint['status'])}>
+                    <SelectTrigger id="status-select" className="col-span-3">
+                        <SelectValue placeholder="Select new status" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="Pending">Pending</SelectItem>
+                        <SelectItem value="In-Progress">In-Progress</SelectItem>
+                        <SelectItem value="Resolved">Resolved</SelectItem>
+                        <SelectItem value="Rejected">Rejected</SelectItem>
+                    </SelectContent>
+                </Select>
+            </div>
+             <div className="grid grid-cols-4 items-start gap-4">
+                <label htmlFor="remarks" className="text-right pt-2">Remarks</label>
+                <Textarea id="remarks" value={remarks} onChange={(e) => setRemarks(e.target.value)} className="col-span-3" placeholder="Add optional remarks for the citizen..."/>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsUpdateModalOpen(false)}>Cancel</Button>
+            <Button onClick={handleUpdateSubmit} disabled={isSubmitting}>
+              {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Save Changes
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
