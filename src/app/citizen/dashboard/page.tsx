@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { onAuthStateChanged, User } from "firebase/auth";
+import { onAuthStateChanged } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase/client";
 
@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PlusCircle } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { CitizenComplaintsTable } from "@/components/shared/citizen-complaints-table";
 
 interface UserProfile {
   fullName: string;
@@ -54,25 +55,23 @@ export default function CitizenDashboardPage() {
           <Skeleton className="h-11 w-48 hidden sm:block" />
         </div>
         <div className="grid gap-6 md:grid-cols-3">
-          <Card className="md:col-span-2">
-            <CardHeader>
-              <CardTitle>Recent Grievances</CardTitle>
-              <CardDescription>Track the status of your active complaints.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="flex h-[300px] items-center justify-center rounded-md border border-dashed">
-                <p className="text-sm font-medium text-muted-foreground">Loading complaints...</p>
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader><CardTitle>Profile Info</CardTitle></CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-2"><Skeleton className="h-3 w-16" /><Skeleton className="h-5 w-32" /></div>
-              <div className="space-y-2"><Skeleton className="h-3 w-12" /><Skeleton className="h-5 w-24" /></div>
-              <div className="space-y-2"><Skeleton className="h-3 w-10" /><Skeleton className="h-5 w-40" /></div>
-            </CardContent>
-          </Card>
+          <div className="md:col-span-3">
+            <Card>
+              <CardHeader>
+                <Skeleton className="h-6 w-1/3" />
+                <Skeleton className="h-4 w-2/3" />
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  <div className="flex justify-between">
+                    <Skeleton className="h-10 w-64" />
+                    <Skeleton className="h-10 w-32" />
+                  </div>
+                   <Skeleton className="h-48 w-full" />
+                </div>
+              </CardContent>
+            </Card>
+          </div>
         </div>
       </div>
     );
@@ -92,46 +91,7 @@ export default function CitizenDashboardPage() {
         </Button>
       </div>
 
-      <div className="grid gap-6 md:grid-cols-3">
-        <Card className="md:col-span-2">
-          <CardHeader>
-            <CardTitle>Recent Grievances</CardTitle>
-            <CardDescription>Track the status of your active complaints.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="flex h-[300px] items-center justify-center rounded-md border border-dashed">
-              <div className="text-center">
-                <p className="text-sm font-medium text-muted-foreground">No complaints filed yet.</p>
-                <Button variant="link" asChild className="mt-2">
-                  <Link href="/grievance/new">Submit your first one</Link>
-                </Button>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {userProfile && (
-          <Card>
-            <CardHeader>
-              <CardTitle>Profile Info</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div>
-                <label className="text-xs font-semibold uppercase text-muted-foreground">Full Name</label>
-                <p className="text-sm font-medium">{userProfile.fullName}</p>
-              </div>
-              <div>
-                <label className="text-xs font-semibold uppercase text-muted-foreground">District</label>
-                <p className="text-sm font-medium">{userProfile.district}</p>
-              </div>
-              <div>
-                <label className="text-xs font-semibold uppercase text-muted-foreground">Email</label>
-                <p className="text-sm font-medium text-primary">{userProfile.email}</p>
-              </div>
-            </CardContent>
-          </Card>
-        )}
-      </div>
+       <CitizenComplaintsTable />
     </div>
   );
 }
