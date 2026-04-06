@@ -5,15 +5,17 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { onAuthStateChanged, User } from "firebase/auth";
-import { doc, getDoc } from "firebase/firestore";
+import { doc, getDoc, collection, query, where, onSnapshot, orderBy, limit, Timestamp } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase/client";
+import { formatDistanceToNow } from "date-fns";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { FileWarning, LayoutGrid, Loader2, LogOut, PanelLeft, Settings, Shield, Bell, Search, Command, Users } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { FileWarning, LayoutGrid, Loader2, LogOut, PanelLeft, Settings, Shield, Bell, MessageSquare, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { AppPortalContext, UserProfile } from "@/contexts/AppPortalContext";
@@ -53,6 +55,13 @@ const MobileNavLink = ({ href, icon: Icon, label }: { href: string, icon: React.
     )
 }
 
+interface ComplaintAlert {
+    id: string;
+    title: string;
+    createdAt: Timestamp;
+}
+
+
 export default function DepartmentPortalLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -62,6 +71,8 @@ export default function DepartmentPortalLayout({ children }: { children: React.R
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [profileStatus, setProfileStatus] = useState<"loading" | "loaded" | "error" | "role-mismatch">("loading");
+  const [notifications, setNotifications] = useState<ComplaintAlert[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
@@ -104,10 +115,45 @@ export default function DepartmentPortalLayout({ children }: { children: React.R
     }
   }, [authInitialized, firebaseUser, router, toast]);
 
+  // Fetch notifications
+  useEffect(() => {
+    if (!userProfile?.assignedDepartment) return;
+
+    // Query for unread count (new pending complaints)
+    const unreadQuery = query(
+      collection(db, "complaints"),
+      where("category", "==", userProfile.assignedDepartment),
+      where("status", "==", "Pending")
+    );
+    const unreadUnsubscribe = onSnapshot(unreadQuery, (snapshot) => {
+      setUnreadCount(snapshot.size);
+    });
+
+    // Query for recent urgent alerts (High priority, pending)
+    const urgentQuery = query(
+      collection(db, "complaints"),
+      where("category", "==", userProfile.assignedDepartment),
+      where("status", "==", "Pending"),
+      where("priority", "==", "High"),
+      orderBy("createdAt", "desc"),
+      limit(3)
+    );
+    const urgentUnsubscribe = onSnapshot(urgentQuery, (snapshot) => {
+      const urgentComplaints = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }) as ComplaintAlert);
+      setNotifications(urgentComplaints);
+    });
+
+    return () => {
+      unreadUnsubscribe();
+      urgentUnsubscribe();
+    };
+  }, [userProfile]);
+
   const getPageTitle = () => {
     if (pathname === "/dept_admin/dashboard") return `${userProfile?.assignedDepartment || ''} Dept. Dashboard`;
     if (pathname.includes("/dept_admin/team")) return "Team Management";
     if (pathname.includes("/dept_admin/settings")) return "Department Settings";
+    if (pathname.includes("/dept_admin/chat")) return "Team Messages";
     return "Department Portal";
   };
 
@@ -189,10 +235,59 @@ export default function DepartmentPortalLayout({ children }: { children: React.R
                       </nav>
                     </SheetContent>
                   </Sheet>
-                  <h1 className="text-xl font-semibold md:text-2xl tracking-tight">{getPageTitle()}</h1>
+                  <h1 className="text-xl font-semibold md:text-2xl tracking-tight truncate">{getPageTitle()}</h1>
                 </div>
 
                 <div className="flex items-center gap-2 md:gap-4">
+                    <Popover>
+                        <PopoverTrigger asChild>
+                            <Button variant="ghost" size="icon" className="relative rounded-full text-white hover:bg-white/20">
+                                <Bell className="h-5 w-5" />
+                                {unreadCount > 0 && (
+                                    <span className="absolute top-1.5 right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-xs font-bold ring-2 ring-teal-600">
+                                        {unreadCount}
+                                    </span>
+                                )}
+                            </Button>
+                        </PopoverTrigger>
+                        <PopoverContent align="end" className="w-80">
+                            <div className="p-2">
+                                <h4 className="font-medium text-sm">Notifications</h4>
+                                <p className="text-sm text-muted-foreground">Recent high-priority alerts.</p>
+                            </div>
+                            <div className="mt-2 space-y-1">
+                                {notifications.length > 0 ? (
+                                    notifications.map(notif => (
+                                        <Link key={notif.id} href={`/dept_admin/complaints/view/${notif.id}`} className="block p-2 rounded-md hover:bg-muted -mx-1">
+                                            <p className="font-semibold text-xs text-destructive flex items-center gap-1.5">
+                                                <span className="relative flex h-2 w-2">
+                                                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-destructive opacity-75"></span>
+                                                    <span className="relative inline-flex rounded-full h-2 w-2 bg-destructive"></span>
+                                                </span>
+                                                New High Priority Complaint
+                                            </p>
+                                            <p className="text-sm truncate mt-1">{notif.title}</p>
+                                            <p className="text-xs text-muted-foreground mt-0.5">{notif.createdAt ? formatDistanceToNow(notif.createdAt.toDate(), { addSuffix: true }) : ''}</p>
+                                        </Link>
+                                    ))
+                                ) : (
+                                    <p className="text-center text-sm text-muted-foreground p-4">No new urgent alerts.</p>
+                                )}
+                            </div>
+                        </PopoverContent>
+                    </Popover>
+
+                     <Tooltip>
+                        <TooltipTrigger asChild>
+                             <Button asChild variant="ghost" size="icon" className="relative rounded-full text-white hover:bg-white/20">
+                                <Link href="/dept_admin/chat">
+                                    <MessageSquare className="h-5 w-5" />
+                                </Link>
+                            </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>Messages</TooltipContent>
+                    </Tooltip>
+
                     <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                         <Button variant="ghost" size="icon" className="rounded-full ring-2 ring-offset-2 ring-offset-teal-600 ring-white/50 hover:bg-white/20">
@@ -231,3 +326,5 @@ export default function DepartmentPortalLayout({ children }: { children: React.R
     </AppPortalContext.Provider>
   );
 }
+
+    
