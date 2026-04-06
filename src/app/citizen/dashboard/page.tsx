@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
-import { onAuthStateChanged } from "firebase/auth";
-import { doc, getDoc } from "firebase/firestore";
+import { onAuthStateChanged, User } from "firebase/auth";
+import { doc, getDoc, collection, query, where, onSnapshot, Timestamp } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase/client";
 
 // UI Components
@@ -13,6 +13,17 @@ import { PlusCircle } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CitizenComplaintsTable } from "@/components/shared/citizen-complaints-table";
 
+// Chart Components
+import { Bar, BarChart, Pie, PieChart, XAxis, YAxis } from "recharts";
+import {
+  ChartContainer,
+  ChartLegend,
+  ChartLegendContent,
+  ChartTooltip,
+  ChartTooltipContent,
+  type ChartConfig,
+} from "@/components/ui/chart";
+
 interface UserProfile {
   fullName: string;
   email: string;
@@ -20,31 +31,121 @@ interface UserProfile {
   role: string;
 }
 
+interface Complaint {
+  id: string;
+  applicationNumber: string;
+  title: string;
+  category: string;
+  status: "Pending" | "In-Progress" | "Resolved" | "Rejected";
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+  priority?: "High" | "Medium" | "Low";
+  deadline?: string;
+}
+
+const barChartConfig = {
+  complaints: {
+    label: "Complaints",
+    color: "hsl(var(--chart-1))",
+  },
+} satisfies ChartConfig;
+
+const statusChartConfig = {
+  complaints: {
+    label: "Complaints",
+  },
+  Resolved: {
+    label: "Resolved",
+    color: "hsl(var(--chart-4))",
+  },
+  Pending: {
+    label: "Pending",
+    color: "hsl(var(--chart-5))",
+  },
+  "In-Progress": {
+    label: "In-Progress",
+    color: "hsl(var(--secondary))",
+  },
+  Rejected: {
+    label: "Rejected",
+    color: "hsl(var(--destructive))",
+  },
+} satisfies ChartConfig;
+
+
 export default function CitizenDashboardPage() {
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [complaints, setComplaints] = useState<Complaint[]>([]);
+  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // A listener for auth state changes
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      if (user) {
-        // If a user is logged in, fetch their profile from Firestore
-        getDoc(doc(db, "users", user.uid)).then((docSnap) => {
-          if (docSnap.exists()) {
-            setUserProfile(docSnap.data() as UserProfile);
-          }
-          setIsLoading(false);
-        });
-      } else {
-        // If no user is logged in, stop loading
-        setIsLoading(false);
-      }
+    const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
+      setFirebaseUser(user);
     });
-    // Clean up the listener on component unmount
-    return () => unsubscribe();
+    return () => unsubscribeAuth();
   }, []);
 
-  if (isLoading) {
+  useEffect(() => {
+    if (!firebaseUser) {
+       setLoading(false);
+       return;
+    }
+
+    setLoading(true);
+    let complaintsUnsubscribe: () => void;
+
+    const profilePromise = getDoc(doc(db, "users", firebaseUser.uid)).then((docSnap) => {
+      if (docSnap.exists()) {
+        setUserProfile(docSnap.data() as UserProfile);
+      }
+    });
+
+    const complaintsQuery = query(collection(db, "complaints"), where("userId", "==", firebaseUser.uid));
+    complaintsUnsubscribe = onSnapshot(complaintsQuery, (snapshot) => {
+        const userComplaints = snapshot.docs.map((doc) => ({
+            id: doc.id,
+            ...doc.data(),
+        } as Complaint));
+        setComplaints(userComplaints);
+        
+        // Wait until profile is also loaded.
+        profilePromise.finally(() => {
+            setLoading(false);
+        });
+
+    }, (error) => {
+        console.error("Error fetching complaints:", error);
+        setLoading(false);
+    });
+
+    return () => {
+        if (complaintsUnsubscribe) {
+            complaintsUnsubscribe();
+        }
+    };
+  }, [firebaseUser]);
+
+  const departmentChartData = useMemo(() => {
+    const counts = complaints.reduce((acc, complaint) => {
+      acc[complaint.category] = (acc[complaint.category] || 0) + 1;
+      return acc;
+    }, {} as Record<string, number>);
+
+    return Object.entries(counts).map(([name, count]) => ({ name, complaints: count }));
+  }, [complaints]);
+
+  const statusChartData = useMemo(() => {
+    const counts = complaints.reduce((acc, complaint) => {
+      acc[complaint.status] = (acc[complaint.status] || 0) + 1;
+      return acc;
+    }, {} as Record<string, number>);
+    
+    return Object.entries(counts).map(([name, count]) => ({ name, complaints: count, fill: `var(--color-${name})` }));
+  }, [complaints]);
+
+
+  if (loading) {
     return (
       <div className="space-y-6">
         <div className="flex items-center justify-between">
@@ -54,25 +155,35 @@ export default function CitizenDashboardPage() {
           </div>
           <Skeleton className="h-11 w-48 hidden sm:block" />
         </div>
-        <div className="grid gap-6 md:grid-cols-3">
-          <div className="md:col-span-3">
+        <div className="grid gap-6 md:grid-cols-2">
             <Card>
               <CardHeader>
-                <Skeleton className="h-6 w-1/3" />
-                <Skeleton className="h-4 w-2/3" />
+                <Skeleton className="h-6 w-1/2" />
+                <Skeleton className="h-4 w-3/4" />
               </CardHeader>
               <CardContent>
-                <div className="space-y-4">
-                  <div className="flex justify-between">
-                    <Skeleton className="h-10 w-64" />
-                    <Skeleton className="h-10 w-32" />
-                  </div>
-                   <Skeleton className="h-48 w-full" />
-                </div>
+                <Skeleton className="h-[250px] w-full" />
               </CardContent>
             </Card>
-          </div>
+            <Card>
+              <CardHeader>
+                <Skeleton className="h-6 w-1/2" />
+                <Skeleton className="h-4 w-3/4" />
+              </CardHeader>
+              <CardContent>
+                <Skeleton className="h-[250px] w-full" />
+              </CardContent>
+            </Card>
         </div>
+         <Card>
+            <CardHeader>
+                <Skeleton className="h-6 w-1/3" />
+                <Skeleton className="h-4 w-2/3" />
+            </CardHeader>
+            <CardContent>
+                <Skeleton className="h-48 w-full" />
+            </CardContent>
+        </Card>
       </div>
     );
   }
@@ -90,6 +201,52 @@ export default function CitizenDashboardPage() {
           </Link>
         </Button>
       </div>
+
+       <div className="grid gap-6 md:grid-cols-2">
+            <Card>
+                <CardHeader>
+                    <CardTitle>Complaints by Department</CardTitle>
+                    <CardDescription>Breakdown of your grievances by the assigned department.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <ChartContainer config={barChartConfig} className="h-[250px] w-full">
+                        <BarChart accessibilityLayer data={departmentChartData} layout="vertical" margin={{ left: 10 }}>
+                           <YAxis
+                                dataKey="name"
+                                type="category"
+                                tickLine={false}
+                                tickMargin={10}
+                                axisLine={false}
+                                className="text-xs"
+                                tickFormatter={(value) => value.slice(0, 15) + (value.length > 15 ? '...' : '')}
+                            />
+                            <XAxis dataKey="complaints" type="number" hide />
+                            <ChartTooltip 
+                                cursor={false} 
+                                content={<ChartTooltipContent hideLabel />} 
+                            />
+                            <Bar dataKey="complaints" layout="vertical" radius={5} fill="var(--color-complaints)" />
+                        </BarChart>
+                    </ChartContainer>
+                </CardContent>
+            </Card>
+
+            <Card>
+                <CardHeader>
+                    <CardTitle>Complaints by Status</CardTitle>
+                    <CardDescription>Current status overview of all your lodged grievances.</CardDescription>
+                </CardHeader>
+                 <CardContent className="flex items-center justify-center">
+                    <ChartContainer config={statusChartConfig} className="h-[250px] w-full max-w-[300px]">
+                        <PieChart accessibilityLayer>
+                            <ChartTooltip content={<ChartTooltipContent hideLabel />} />
+                            <Pie data={statusChartData} dataKey="complaints" nameKey="name" innerRadius={60} strokeWidth={5} />
+                            <ChartLegend content={<ChartLegendContent nameKey="name" />} />
+                        </PieChart>
+                    </ChartContainer>
+                </CardContent>
+            </Card>
+       </div>
 
        <CitizenComplaintsTable />
     </div>
