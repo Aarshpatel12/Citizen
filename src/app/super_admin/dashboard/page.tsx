@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState, useMemo } from "react";
@@ -12,11 +11,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Loader2, Users, Shield, FileText, CheckCircle, BarChart2 } from "lucide-react";
 
 // Chart components
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis, Pie, PieChart, Cell } from "recharts";
 import {
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,
+  ChartLegend,
+  ChartLegendContent,
   type ChartConfig,
 } from "@/components/ui/chart";
 
@@ -108,6 +109,39 @@ export default function SuperAdminDashboard() {
     })).sort((a, b) => b.complaints - a.complaints);
   }, [allComplaints]);
 
+  const unresolvedByDept = useMemo(() => {
+    const unresolvedStatuses: Complaint['status'][] = ["Pending", "In-Progress", "Re-assignment Requested"];
+    const counts = allComplaints
+        .filter(c => unresolvedStatuses.includes(c.status))
+        .reduce((acc, complaint) => {
+            const category = complaint.category || "Other";
+            acc[category] = (acc[category] || 0) + 1;
+            return acc;
+        }, {} as Record<string, number>);
+
+    return Object.entries(counts).map(([name, value]) => ({
+      name,
+      complaints: value,
+    })).sort((a, b) => b.complaints - a.complaints);
+  }, [allComplaints]);
+
+  const unresolvedChartConfig = useMemo(() => {
+    const config: ChartConfig = {
+        complaints: {
+            label: "Complaints"
+        }
+    };
+    if (unresolvedByDept.length > 0) {
+        unresolvedByDept.forEach((item, index) => {
+            config[item.name] = {
+                label: item.name,
+                color: `hsl(var(--chart-${(index % 5) + 1}))`
+            }
+        });
+    }
+    return config;
+  }, [unresolvedByDept]);
+
   return (
     <div className="mx-auto grid w-full max-w-7xl items-start gap-6">
         {/* Stat Cards */}
@@ -197,12 +231,58 @@ export default function SuperAdminDashboard() {
                     )}
                 </CardContent>
             </Card>
-            <Card className="flex items-center justify-center h-full border-dashed">
-                <div className="text-center">
-                    <h3 className="text-lg font-medium text-muted-foreground">User Analytics</h3>
-                    <p className="text-sm text-muted-foreground">More user-based stats coming soon.</p>
-                     <p className="text-sm text-muted-foreground mt-4">Visit the <Link href="/super_admin/users" className="text-primary underline">User Management</Link> page.</p>
-                </div>
+            <Card>
+                <CardHeader>
+                    <CardTitle>Resolution Performance</CardTitle>
+                    <CardDescription>
+                        Breakdown of unresolved (Pending or In-Progress) complaints by department.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent className="h-[300px] w-full">
+                    {!loadingData && unresolvedByDept.length > 0 ? (
+                        <ChartContainer
+                            config={unresolvedChartConfig}
+                            className="h-full w-full"
+                        >
+                            <PieChart>
+                                <ChartTooltip content={<ChartTooltipContent hideLabel />} />
+                                <Pie
+                                    data={unresolvedByDept}
+                                    dataKey="complaints"
+                                    nameKey="name"
+                                    innerRadius={60}
+                                    outerRadius={85}
+                                    strokeWidth={5}
+                                >
+                                    {unresolvedByDept.map((entry) => (
+                                        <Cell key={`cell-${entry.name}`} fill={`var(--color-${entry.name})`} />
+                                    ))}
+                                </Pie>
+                                <ChartLegend
+                                    layout="vertical"
+                                    verticalAlign="middle"
+                                    align="right"
+                                    wrapperStyle={{ overflowY: 'auto', maxHeight: '100%' }}
+                                    content={<ChartLegendContent nameKey="name" />}
+                                />
+                            </PieChart>
+                        </ChartContainer>
+                    ) : (
+                        <div className="flex h-[300px] w-full flex-col items-center justify-center text-center">
+                            {loadingData ? (
+                                <>
+                                    <Loader2 className="h-8 w-8 text-muted-foreground animate-spin" />
+                                    <p className="mt-4 text-sm font-medium text-muted-foreground">Loading chart data...</p>
+                                </>
+                            ) : (
+                                <>
+                                    <CheckCircle className="h-12 w-12 text-green-500" />
+                                    <p className="mt-4 text-sm font-medium text-muted-foreground">Great work! No unresolved complaints.</p>
+                                </>
+                            )}
+                        </div>
+                    )}
+                </CardContent>
             </Card>
         </div>
     </div>
