@@ -219,10 +219,6 @@ export default function CitizenDashboardPage() {
   if (loading) {
     return (
       <div className="space-y-6">
-        <div className="flex items-center justify-end">
-          <Skeleton className="h-11 w-48 hidden sm:block" />
-        </div>
-
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             {[...Array(4)].map((_, i) => (
                 <Card key={i}>
@@ -273,13 +269,6 @@ export default function CitizenDashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-end">
-        <Button asChild size="lg" className="hidden sm:inline-flex">
-          <Link href="/grievance/new">
-            <PlusCircle className="mr-2 h-4 w-4" /> Lodge New Complaint
-          </Link>
-        </Button>
-      </div>
       
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <Card>
