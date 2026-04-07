@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { onAuthStateChanged, User } from "firebase/auth";
-import { doc, getDoc, collection, query, where, onSnapshot, orderBy, limit, Timestamp } from "firebase/firestore";
+import { doc, getDoc, collection, query, where, onSnapshot, orderBy, limit, Timestamp, updateDoc } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase/client";
 import { formatDistanceToNow } from "date-fns";
 
@@ -115,11 +115,11 @@ export default function DepartmentPortalLayout({ children }: { children: React.R
     }
   }, [authInitialized, firebaseUser, router, toast]);
 
-  // Fetch notifications
+  // Fetch notifications and reminders
   useEffect(() => {
     if (!userProfile?.assignedDepartment) return;
 
-    // Query for unread count (new pending complaints)
+    // --- Listener for unread count (new pending complaints) ---
     const unreadQuery = query(
       collection(db, "complaints"),
       where("category", "==", userProfile.assignedDepartment),
@@ -129,7 +129,7 @@ export default function DepartmentPortalLayout({ children }: { children: React.R
       setUnreadCount(snapshot.size);
     });
 
-    // Query for recent urgent alerts (High priority, pending)
+    // --- Listener for recent urgent alerts (High priority, pending) ---
     const urgentQuery = query(
       collection(db, "complaints"),
       where("category", "==", userProfile.assignedDepartment),
@@ -142,12 +142,35 @@ export default function DepartmentPortalLayout({ children }: { children: React.R
       const urgentComplaints = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }) as ComplaintAlert);
       setNotifications(urgentComplaints);
     });
+    
+    // --- Listener for reminders from super admin ---
+    const reminderQuery = query(
+        collection(db, "notifications"),
+        where("department", "==", userProfile.assignedDepartment),
+        where("read", "==", false)
+    );
+
+    const reminderUnsubscribe = onSnapshot(reminderQuery, (snapshot) => {
+        snapshot.docChanges().forEach(async (change) => {
+            if (change.type === "added") {
+                const notification = change.doc.data();
+                toast({
+                    title: "Reminder from Super Admin",
+                    description: `Please review complaint #${notification.complaintNumber}.`,
+                });
+                // Mark as read immediately to prevent re-notifying
+                await updateDoc(doc(db, "notifications", change.doc.id), { read: true });
+            }
+        });
+    });
+
 
     return () => {
       unreadUnsubscribe();
       urgentUnsubscribe();
+      reminderUnsubscribe();
     };
-  }, [userProfile]);
+  }, [userProfile, toast]);
 
   const getPageTitle = () => {
     if (pathname === "/dept_admin/dashboard") return `${userProfile?.assignedDepartment || ''} Dept. Dashboard`;
@@ -326,7 +349,3 @@ export default function DepartmentPortalLayout({ children }: { children: React.R
     </AppPortalContext.Provider>
   );
 }
-
-    
-
-    

@@ -4,7 +4,7 @@
 import { useEffect, useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { onSnapshot, collection, Timestamp } from "firebase/firestore";
+import { onSnapshot, collection, Timestamp, addDoc, serverTimestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -203,6 +203,31 @@ export default function AnalyticsPage() {
     navigator.clipboard.writeText(text);
     toast({ title: "Copied to clipboard!", description: text });
   };
+
+  const handleRemind = async (complaint: Complaint) => {
+    try {
+        await addDoc(collection(db, 'notifications'), {
+            department: complaint.category,
+            complaintId: complaint.id,
+            complaintNumber: complaint.applicationNumber,
+            complaintTitle: complaint.title,
+            createdAt: serverTimestamp(),
+            read: false,
+            type: 'REMINDER'
+        });
+        toast({
+            title: "Reminder Sent!",
+            description: `A reminder has been sent to the ${complaint.category} department for complaint #${complaint.applicationNumber}.`,
+        });
+    } catch (error) {
+        console.error("Error sending reminder:", error);
+        toast({
+            variant: 'destructive',
+            title: "Failed to Send Reminder",
+            description: "There was an error sending the notification.",
+        });
+    }
+  }
   
   const formatDate = (date: Timestamp | string | Date | undefined) => {
     if (!date) return 'N/A';
@@ -831,7 +856,7 @@ export default function AnalyticsPage() {
                                       <List className="mr-2 h-4 w-4" />
                                       View Details
                                   </DropdownMenuItem>
-                                  <DropdownMenuItem onClick={() => toast({ title: 'Reminder Sent!', description: `A reminder has been sent to the ${c.category} department.` })}>
+                                  <DropdownMenuItem onClick={() => handleRemind(c)}>
                                       <BellRing className="mr-2 h-4 w-4" />
                                       Remind Department
                                   </DropdownMenuItem>
@@ -971,5 +996,3 @@ export default function AnalyticsPage() {
     </>
   );
 }
-
-    
