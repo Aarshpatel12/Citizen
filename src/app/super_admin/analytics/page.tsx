@@ -3,6 +3,7 @@
 
 import { useEffect, useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 import { onSnapshot, collection, Timestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -26,7 +27,11 @@ import { cn } from "@/lib/utils";
 // UI Components
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Loader2, BarChart2, Clock, AlertTriangle, Users, Tag, Calendar as CalendarIcon, CalendarClock, CalendarDays, CalendarRange, List, MoreHorizontal, FileText, BellRing, FilterX } from "lucide-react";
+import {
+    Loader2, BarChart2, Clock, Users, Tag, Calendar as CalendarIcon, CalendarClock,
+    CalendarDays, CalendarRange, List, MoreHorizontal, FileWarning as FileWarningIcon, FilterX, BellRing,
+    MapPin, User, Camera, Video, ShieldAlert, Copy, ExternalLink
+} from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
@@ -40,6 +45,10 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Separator } from "@/components/ui/separator";
+import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 
 
 // Chart components
@@ -56,9 +65,11 @@ import {
 // Type definitions
 interface Complaint {
   id: string;
+  userId: string;
   applicationNumber: string;
   title: string;
   userName: string;
+  description: string;
   category: string;
   status: "Pending" | "In-Progress" | "Resolved" | "Rejected" | "Re-assignment Requested";
   createdAt: Timestamp;
@@ -66,13 +77,20 @@ interface Complaint {
   deadline?: string;
   tags?: string[];
   priority?: "High" | "Medium" | "Low";
+  severity?: "Critical" | "High" | "Medium" | "Low";
+  location?: string;
+  coordinates?: { lat: number; lng: number };
+  photoURL?: string;
+  videoURL?: string;
 }
 
 interface UserProfile {
   uid: string;
   role: string;
   fullName: string;
+  email: string;
   assignedDepartment?: string;
+  photoURL?: string;
 }
 
 
@@ -108,6 +126,13 @@ const priorityStyles: Record<Complaint['priority'] | 'default', string> = {
   default: "bg-muted text-muted-foreground",
 };
 
+const severityStyles: Record<Complaint['severity'] | 'default', string> = {
+  Critical: "bg-red-700 text-white",
+  High: "bg-destructive text-destructive-foreground",
+  Medium: "bg-amber-500 text-amber-950",
+  Low: "bg-blue-500 text-white",
+  default: "bg-muted text-muted-foreground",
+};
 
 export default function AnalyticsPage() {
   const { toast } = useToast();
@@ -121,6 +146,10 @@ export default function AnalyticsPage() {
   const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined);
   const [activePreset, setActivePreset] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<string>("All");
+
+  // Modal State
+  const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
+  const [selectedComplaint, setSelectedComplaint] = useState<Complaint | null>(null);
 
 
   // Data fetching for analytics
@@ -165,6 +194,22 @@ export default function AnalyticsPage() {
     }
   }, [toast]);
   
+  const handleViewDetails = (complaint: Complaint) => {
+    setSelectedComplaint(complaint);
+    setIsDetailModalOpen(true);
+  };
+
+  const handleCopyToClipboard = (text: string) => {
+    navigator.clipboard.writeText(text);
+    toast({ title: "Copied to clipboard!", description: text });
+  };
+  
+  const formatDate = (date: Timestamp | string | Date | undefined) => {
+    if (!date) return 'N/A';
+    const dateObj = date instanceof Timestamp ? date.toDate() : new Date(date);
+    return format(dateObj, "dd MMM, yyyy 'at' hh:mm a");
+  };
+
   // Date Picker Preset Handler
   const setPreset = (preset: 'today' | 'last7' | 'last30' | 'thisMonth' | 'lastQuarter') => {
     setActivePreset(preset);
@@ -364,360 +409,477 @@ export default function AnalyticsPage() {
     return { avgResolutionTime, overdueComplaints, totalWorkforce };
 }, [selectedDept, departmentFilteredComplaints, allUsers]);
 
+ const citizenProfile = allUsers.find(u => u.uid === selectedComplaint?.userId);
 
   return (
-    <div className="grid gap-6">
-      <Card>
-        <CardHeader className="flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-          <div>
-            <CardTitle className="flex items-center gap-2">
-              <BarChart2 className="h-5 w-5 text-muted-foreground" />
-              <span>
-                {selectedDept === 'All' ? 'Departmental Workload Comparison' : `${selectedDept} Department Analytics`}
-              </span>
-            </CardTitle>
-            <CardDescription>
-              {selectedDept === 'All' 
-                ? 'Breakdown of grievances by status for each department.'
-                : `Key metrics and status breakdown for grievances in the ${selectedDept} department.`
-              }
-            </CardDescription>
-          </div>
-           <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
-             <Select value={selectedDept} onValueChange={(val) => { setSelectedDept(val); setStatusFilter("All"); }}>
-                <SelectTrigger className="w-full sm:w-[240px]">
-                    <SelectValue placeholder="Select a department" />
-                </SelectTrigger>
-                <SelectContent>
-                    {departments.map(dept => (
-                        <SelectItem key={dept} value={dept}>
-                            {dept === "All" ? "All Departments" : dept}
-                        </SelectItem>
-                    ))}
-                </SelectContent>
-              </Select>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    id="date"
-                    variant={"outline"}
-                    className={cn(
-                      "w-full sm:w-[260px] justify-start text-left font-normal",
-                      !dateRange && "text-muted-foreground"
-                    )}
-                  >
-                    <CalendarIcon className="mr-2 h-4 w-4" />
-                    {dateRange?.from ? (
-                      dateRange.to ? (
-                        <>
-                          {format(dateRange.from, "LLL dd, y")} -{" "}
-                          {format(dateRange.to, "LLL dd, y")}
-                        </>
-                      ) : (
-                        format(dateRange.from, "LLL dd, y")
-                      )
-                    ) : (
-                      <span>Pick a date range</span>
-                    )}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0 flex" align="end">
-                  <div className="flex flex-col gap-1 border-r p-2">
-                    <h4 className="font-medium text-sm text-foreground px-2 py-1.5">Quick Select</h4>
-                    <div className="grid grid-cols-1 gap-1">
-                        <Button variant="ghost" className={cn("justify-start font-normal h-8 px-2", activePreset === 'today' && 'bg-muted font-semibold')} onClick={() => setPreset('today')}><CalendarClock className="mr-2 h-4 w-4 text-muted-foreground" />Today</Button>
-                        <Button variant="ghost" className={cn("justify-start font-normal h-8 px-2", activePreset === 'last7' && 'bg-muted font-semibold')} onClick={() => setPreset('last7')}><CalendarDays className="mr-2 h-4 w-4 text-muted-foreground" />Last 7 Days</Button>
-                        <Button variant="ghost" className={cn("justify-start font-normal h-8 px-2", activePreset === 'last30' && 'bg-muted font-semibold')} onClick={() => setPreset('last30')}><CalendarDays className="mr-2 h-4 w-4 text-muted-foreground" />Last 30 Days</Button>
-                        <Button variant="ghost" className={cn("justify-start font-normal h-8 px-2", activePreset === 'thisMonth' && 'bg-muted font-semibold')} onClick={() => setPreset('thisMonth')}><CalendarIcon className="mr-2 h-4 w-4 text-muted-foreground" />This Month</Button>
-                        <Button variant="ghost" className={cn("justify-start font-normal h-8 px-2", activePreset === 'lastQuarter' && 'bg-muted font-semibold')} onClick={() => setPreset('lastQuarter')}><CalendarRange className="mr-2 h-4 w-4 text-muted-foreground" />Last Quarter</Button>
-                    </div>
-                  </div>
-                  <Calendar
-                    initialFocus
-                    mode="range"
-                    defaultMonth={dateRange?.from}
-                    selected={dateRange}
-                    onSelect={handleDateSelect}
-                    numberOfMonths={2}
-                  />
-                </PopoverContent>
-              </Popover>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {loadingData ? (
-            <div className="flex h-[450px] w-full items-center justify-center">
-              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-            </div>
-          ) : (
-            <>
-              {selectedDept === 'All' ? (
-                // Global View: Workload comparison chart
-                complaintsByDept.length > 0 ? (
-                  <ChartContainer config={statusChartConfig} className="h-[450px] w-full">
-                    <BarChart
-                      data={complaintsByDept}
-                      layout="vertical"
-                      margin={{ top: 5, right: 20, left: 10, bottom: 5 }}
-                      accessibilityLayer
-                      onClick={handleDeptChartClick}
-                      className="cursor-pointer"
-                    >
-                      <CartesianGrid horizontal={false} />
-                      <YAxis
-                        dataKey="name"
-                        type="category"
-                        tickLine={false}
-                        axisLine={false}
-                        tickMargin={8}
-                        tickFormatter={(value) => value.length > 15 ? `${value.substring(0, 15)}...` : value}
-                        className="text-xs"
-                        width={120}
-                        onClick={handleYAxisClick}
-                        cursor="pointer"
-                      />
-                      <XAxis type="number" hide stacked />
-                      <ChartTooltip
-                        cursor={true}
-                        content={<ChartTooltipContent indicator="dot" />}
-                      />
-                      <ChartLegend content={<ChartLegendContent />} />
-                      <Bar dataKey="Resolved" stackId="a" fill="var(--color-Resolved)" radius={0} />
-                      <Bar dataKey="In-Progress" stackId="a" fill="var(--color-In-Progress)" radius={0} />
-                      <Bar dataKey="Pending" stackId="a" fill="var(--color-Pending)" radius={0} />
-                      <Bar dataKey="Re-assignment Requested" stackId="a" fill="var(--color-Re-assignment Requested)" radius={0} />
-                      <Bar dataKey="Rejected" stackId="a" fill="var(--color-Rejected)" radius={[0, 4, 4, 0]} />
-                    </BarChart>
-                  </ChartContainer>
-                ) : (
-                   <div className="flex h-[450px] w-full flex-col items-center justify-center text-center">
-                      <BarChart2 className="h-12 w-12 text-muted-foreground" />
-                      <p className="mt-4 text-sm font-medium text-muted-foreground">No Complaint Data Available</p>
-                      <p className="text-xs text-muted-foreground">Complaint data will appear here once submitted.</p>
-                  </div>
-                )
-              ) : (
-                // Department Specific View
-                departmentFilteredComplaints.length > 0 ? (
-                  <div className="space-y-6">
-                    {departmentMetrics && (
-                      <div className="grid gap-4 sm:grid-cols-3">
-                          <Card>
-                              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                                  <CardTitle className="text-sm font-medium">Avg. Resolution Time</CardTitle>
-                                  <Clock className="h-4 w-4 text-muted-foreground" />
-                              </CardHeader>
-                              <CardContent>
-                                  <div className="text-2xl font-bold">{departmentMetrics.avgResolutionTime}</div>
-                              </CardContent>
-                          </Card>
-                          <Card>
-                              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                                  <CardTitle className="text-sm font-medium">Overdue Complaints</CardTitle>
-                                  <AlertTriangle className="h-4 w-4 text-destructive" />
-                              </CardHeader>
-                              <CardContent>
-                                  <div className="text-2xl font-bold text-destructive">{departmentMetrics.overdueComplaints}</div>
-                              </CardContent>
-                          </Card>
-                          <Card>
-                              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                                  <CardTitle className="text-sm font-medium">Total Workforce</CardTitle>
-                                  <Users className="h-4 w-4 text-muted-foreground" />
-                              </CardHeader>
-                              <CardContent>
-                                  <div className="text-2xl font-bold">{departmentMetrics.totalWorkforce}</div>
-                              </CardContent>
-                          </Card>
-                      </div>
-                    )}
-                    
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                       <Card>
-                          <CardHeader>
-                            <CardTitle>Status Breakdown</CardTitle>
-                            <CardDescription>Current status of all complaints.</CardDescription>
-                          </CardHeader>
-                          <CardContent>
-                              <ChartContainer config={statusChartConfig} className="h-[300px] w-full">
-                                <BarChart
-                                  data={statusBreakdownData}
-                                  accessibilityLayer
-                                  onClick={handleStatusChartClick}
-                                  className="cursor-pointer"
-                                >
-                                  <CartesianGrid vertical={false} />
-                                  <XAxis dataKey="name" tickLine={false} axisLine={false} tickMargin={8} className="text-xs" />
-                                  <YAxis type="number" dataKey="complaints" allowDecimals={false} />
-                                  <ChartTooltip
-                                    cursor={true}
-                                    content={<ChartTooltipContent indicator="dot" />}
-                                  />
-                                  <Bar dataKey="complaints" radius={[4, 4, 0, 0]}>
-                                    {statusBreakdownData.map((entry, index) => (
-                                        <Cell key={`cell-${index}`} fill={entry.fill} />
-                                    ))}
-                                  </Bar>
-                                </BarChart>
-                              </ChartContainer>
-                          </CardContent>
-                       </Card>
-
-                        <Card>
-                          <CardHeader>
-                            <CardTitle>Common Issue Types</CardTitle>
-                            <CardDescription>Breakdown by AI-generated tags.</CardDescription>
-                          </CardHeader>
-                          <CardContent>
-                            {tagBreakdownData.length > 0 ? (
-                              <ChartContainer config={tagBreakdownChartConfig} className="h-[300px] w-full">
-                                  <PieChart accessibilityLayer>
-                                      <ChartTooltip content={<ChartTooltipContent hideLabel />} />
-                                      <Pie data={tagBreakdownData} dataKey="value" nameKey="name" innerRadius={60} outerRadius={85} strokeWidth={5}>
-                                          {tagBreakdownData.map((entry) => (
-                                              <Cell key={`cell-${entry.name}`} fill={`var(--color-${entry.name})`} />
-                                          ))}
-                                      </Pie>
-                                      <ChartLegend content={<ChartLegendContent nameKey="name" />} layout="vertical" align="right" verticalAlign="middle" />
-                                  </PieChart>
-                              </ChartContainer>
-                            ) : (
-                               <div className="flex h-[300px] w-full flex-col items-center justify-center text-center">
-                                  <Tag className="h-12 w-12 text-muted-foreground" />
-                                  <p className="mt-4 text-sm font-medium text-muted-foreground">No Tag Data Available</p>
-                                  <p className="text-xs text-muted-foreground">Tags will appear here as complaints are processed by AI.</p>
-                              </div>
-                            )}
-                          </CardContent>
-                        </Card>
-                    </div>
-
-                  </div>
-                ) : (
-                  <div className="flex h-[450px] w-full flex-col items-center justify-center text-center">
-                      <BarChart2 className="h-12 w-12 text-muted-foreground" />
-                      <p className="mt-4 text-sm font-medium text-muted-foreground">No Complaints Found</p>
-                      <p className="text-xs text-muted-foreground">There is no data for the current selection.</p>
-                  </div>
-                )
-              )}
-            </>
-          )}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <div className="flex justify-between items-center">
+    <>
+      <div className="grid gap-6">
+        <Card>
+          <CardHeader className="flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
             <div>
-              <CardTitle className="flex items-center gap-2"><List className="h-5 w-5" /> Filtered Grievance Data</CardTitle>
+              <CardTitle className="flex items-center gap-2">
+                <BarChart2 className="h-5 w-5 text-muted-foreground" />
+                <span>
+                  {selectedDept === 'All' ? 'Departmental Workload Comparison' : `${selectedDept} Department Analytics`}
+                </span>
+              </CardTitle>
               <CardDescription>
-                The raw data corresponding to your current filter selections.
+                {selectedDept === 'All' 
+                  ? 'Breakdown of grievances by status for each department.'
+                  : `Key metrics and status breakdown for grievances in the ${selectedDept} department.`
+                }
               </CardDescription>
             </div>
-            {statusFilter !== 'All' && (
-              <div className="flex items-center gap-2 text-sm">
-                <span className="text-muted-foreground">Active Filter:</span>
-                <Badge variant="secondary" className="text-base">{statusFilter}</Badge>
-                <Button variant="ghost" size="sm" onClick={() => setStatusFilter('All')} className="text-muted-foreground hover:text-foreground">
-                  <FilterX className="mr-2 h-4 w-4" />
-                  Clear
-                </Button>
+            <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+              <Select value={selectedDept} onValueChange={(val) => { setSelectedDept(val); setStatusFilter("All"); }}>
+                  <SelectTrigger className="w-full sm:w-[240px]">
+                      <SelectValue placeholder="Select a department" />
+                  </SelectTrigger>
+                  <SelectContent>
+                      {departments.map(dept => (
+                          <SelectItem key={dept} value={dept}>
+                              {dept === "All" ? "All Departments" : dept}
+                          </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button
+                      id="date"
+                      variant={"outline"}
+                      className={cn(
+                        "w-full sm:w-[260px] justify-start text-left font-normal",
+                        !dateRange && "text-muted-foreground"
+                      )}
+                    >
+                      <CalendarIcon className="mr-2 h-4 w-4" />
+                      {dateRange?.from ? (
+                        dateRange.to ? (
+                          <>
+                            {format(dateRange.from, "LLL dd, y")} -{" "}
+                            {format(dateRange.to, "LLL dd, y")}
+                          </>
+                        ) : (
+                          format(dateRange.from, "LLL dd, y")
+                        )
+                      ) : (
+                        <span>Pick a date range</span>
+                      )}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0 flex" align="end">
+                    <div className="flex flex-col gap-1 border-r p-2">
+                      <h4 className="font-medium text-sm text-foreground px-2 py-1.5">Quick Select</h4>
+                      <div className="grid grid-cols-1 gap-1">
+                          <Button variant="ghost" className={cn("justify-start font-normal h-8 px-2", activePreset === 'today' && 'bg-muted font-semibold')} onClick={() => setPreset('today')}><CalendarClock className="mr-2 h-4 w-4 text-muted-foreground" />Today</Button>
+                          <Button variant="ghost" className={cn("justify-start font-normal h-8 px-2", activePreset === 'last7' && 'bg-muted font-semibold')} onClick={() => setPreset('last7')}><CalendarDays className="mr-2 h-4 w-4 text-muted-foreground" />Last 7 Days</Button>
+                          <Button variant="ghost" className={cn("justify-start font-normal h-8 px-2", activePreset === 'last30' && 'bg-muted font-semibold')} onClick={() => setPreset('last30')}><CalendarDays className="mr-2 h-4 w-4 text-muted-foreground" />Last 30 Days</Button>
+                          <Button variant="ghost" className={cn("justify-start font-normal h-8 px-2", activePreset === 'thisMonth' && 'bg-muted font-semibold')} onClick={() => setPreset('thisMonth')}><CalendarIcon className="mr-2 h-4 w-4 text-muted-foreground" />This Month</Button>
+                          <Button variant="ghost" className={cn("justify-start font-normal h-8 px-2", activePreset === 'lastQuarter' && 'bg-muted font-semibold')} onClick={() => setPreset('lastQuarter')}><CalendarRange className="mr-2 h-4 w-4 text-muted-foreground" />Last Quarter</Button>
+                      </div>
+                    </div>
+                    <Calendar
+                      initialFocus
+                      mode="range"
+                      defaultMonth={dateRange?.from}
+                      selected={dateRange}
+                      onSelect={handleDateSelect}
+                      numberOfMonths={2}
+                    />
+                  </PopoverContent>
+                </Popover>
+            </div>
+          </CardHeader>
+          <CardContent>
+            {loadingData ? (
+              <div className="flex h-[450px] w-full items-center justify-center">
+                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
               </div>
-            )}
-          </div>
-        </CardHeader>
-        <CardContent>
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Complaint No.</TableHead>
-                  <TableHead>Title</TableHead>
-                  <TableHead>Department</TableHead>
-                  <TableHead>Priority</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Submitted By</TableHead>
-                  <TableHead>Submitted On</TableHead>
-                  <TableHead>Deadline</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {loadingData ? (
-                  [...Array(5)].map((_, i) => (
-                    <TableRow key={i}>
-                      <TableCell colSpan={9}><Skeleton className="h-8 w-full" /></TableCell>
-                    </TableRow>
-                  ))
-                ) : tableFilteredComplaints.length > 0 ? (
-                  tableFilteredComplaints.map((c) => {
-                    let isUrgent = false;
-                    if (c.priority === 'High' && c.status === 'Pending' && c.deadline) {
-                        try {
-                            const deadlineDate = parseISO(c.deadline);
-                            deadlineDate.setHours(23, 59, 59, 999);
-                            const now = new Date();
-                            const hoursUntilDeadline = differenceInHours(deadlineDate, now);
-                            if (hoursUntilDeadline >= 0 && hoursUntilDeadline <= 24) {
-                                isUrgent = true;
-                            }
-                        } catch(e) {
-                            // Invalid date format, ignore
-                        }
-                    }
-                    return (
-                        <TableRow key={c.id} className={cn(isUrgent && "bg-destructive/10")}>
-                          <TableCell className="font-medium text-primary">{c.applicationNumber}</TableCell>
-                          <TableCell>{c.title}</TableCell>
-                          <TableCell>{c.category}</TableCell>
-                          <TableCell>
-                            <Badge variant={c.priority === 'High' ? 'destructive' : c.priority === 'Medium' ? 'secondary' : 'outline'}>
-                              {c.priority || 'N/A'}
-                            </Badge>
-                          </TableCell>
-                          <TableCell>
-                            <Badge className={cn(statusStyles[c.status], "font-medium")}>{c.status}</Badge>
-                          </TableCell>
-                          <TableCell>{c.userName}</TableCell>
-                          <TableCell>{format(c.createdAt.toDate(), "dd MMM, yyyy")}</TableCell>
-                          <TableCell className="text-destructive font-medium">{c.deadline ? format(parseISO(c.deadline), "dd MMM, yyyy") : 'N/A'}</TableCell>
-                           <TableCell className="text-right">
-                            <DropdownMenu>
-                              <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" className="h-8 w-8 p-0">
-                                  <span className="sr-only">Open menu</span>
-                                  <MoreHorizontal className="h-4 w-4" />
-                                </Button>
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end">
-                                <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                                <DropdownMenuItem onClick={() => router.push(`/grievance/view/${c.id}`)}>
-                                    <FileText className="mr-2 h-4 w-4" />
-                                    View Details
-                                </DropdownMenuItem>
-                                <DropdownMenuItem onClick={() => toast({ title: 'Reminder Sent!', description: `A reminder has been sent to the ${c.category} department.` })}>
-                                    <BellRing className="mr-2 h-4 w-4" />
-                                    Remind Department
-                                </DropdownMenuItem>
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                          </TableCell>
-                        </TableRow>
-                    )
-                  })
+            ) : (
+              <>
+                {selectedDept === 'All' ? (
+                  // Global View: Workload comparison chart
+                  complaintsByDept.length > 0 ? (
+                    <ChartContainer config={statusChartConfig} className="h-[450px] w-full">
+                      <BarChart
+                        data={complaintsByDept}
+                        layout="vertical"
+                        margin={{ top: 5, right: 20, left: 10, bottom: 5 }}
+                        accessibilityLayer
+                        onClick={handleDeptChartClick}
+                        className="cursor-pointer"
+                      >
+                        <CartesianGrid horizontal={false} />
+                        <YAxis
+                          dataKey="name"
+                          type="category"
+                          tickLine={false}
+                          axisLine={false}
+                          tickMargin={8}
+                          tickFormatter={(value) => value.length > 15 ? `${value.substring(0, 15)}...` : value}
+                          className="text-xs"
+                          width={120}
+                          onClick={handleYAxisClick}
+                          cursor="pointer"
+                        />
+                        <XAxis type="number" hide stacked />
+                        <ChartTooltip
+                          cursor={true}
+                          content={<ChartTooltipContent indicator="dot" />}
+                        />
+                        <ChartLegend content={<ChartLegendContent />} />
+                        <Bar dataKey="Resolved" stackId="a" fill="var(--color-Resolved)" radius={0} />
+                        <Bar dataKey="In-Progress" stackId="a" fill="var(--color-In-Progress)" radius={0} />
+                        <Bar dataKey="Pending" stackId="a" fill="var(--color-Pending)" radius={0} />
+                        <Bar dataKey="Re-assignment Requested" stackId="a" fill="var(--color-Re-assignment Requested)" radius={0} />
+                        <Bar dataKey="Rejected" stackId="a" fill="var(--color-Rejected)" radius={[0, 4, 4, 0]} />
+                      </BarChart>
+                    </ChartContainer>
+                  ) : (
+                    <div className="flex h-[450px] w-full flex-col items-center justify-center text-center">
+                        <BarChart2 className="h-12 w-12 text-muted-foreground" />
+                        <p className="mt-4 text-sm font-medium text-muted-foreground">No Complaint Data Available</p>
+                        <p className="text-xs text-muted-foreground">Complaint data will appear here once submitted.</p>
+                    </div>
+                  )
                 ) : (
-                  <TableRow>
-                    <TableCell colSpan={9} className="h-24 text-center">
-                      No grievances match your filter criteria.
-                    </TableCell>
-                  </TableRow>
+                  // Department Specific View
+                  departmentFilteredComplaints.length > 0 ? (
+                    <div className="space-y-6">
+                      {departmentMetrics && (
+                        <div className="grid gap-4 sm:grid-cols-3">
+                            <Card>
+                                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                                    <CardTitle className="text-sm font-medium">Avg. Resolution Time</CardTitle>
+                                    <Clock className="h-4 w-4 text-muted-foreground" />
+                                </CardHeader>
+                                <CardContent>
+                                    <div className="text-2xl font-bold">{departmentMetrics.avgResolutionTime}</div>
+                                </CardContent>
+                            </Card>
+                            <Card>
+                                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                                    <CardTitle className="text-sm font-medium">Overdue Complaints</CardTitle>
+                                    <FileWarningIcon className="h-4 w-4 text-destructive" />
+                                </CardHeader>
+                                <CardContent>
+                                    <div className="text-2xl font-bold text-destructive">{departmentMetrics.overdueComplaints}</div>
+                                </CardContent>
+                            </Card>
+                            <Card>
+                                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                                    <CardTitle className="text-sm font-medium">Total Workforce</CardTitle>
+                                    <Users className="h-4 w-4 text-muted-foreground" />
+                                </CardHeader>
+                                <CardContent>
+                                    <div className="text-2xl font-bold">{departmentMetrics.totalWorkforce}</div>
+                                </CardContent>
+                            </Card>
+                        </div>
+                      )}
+                      
+                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <Card>
+                            <CardHeader>
+                              <CardTitle>Status Breakdown</CardTitle>
+                              <CardDescription>Current status of all complaints.</CardDescription>
+                            </CardHeader>
+                            <CardContent>
+                                <ChartContainer config={statusChartConfig} className="h-[300px] w-full">
+                                  <BarChart
+                                    data={statusBreakdownData}
+                                    accessibilityLayer
+                                    onClick={handleStatusChartClick}
+                                    className="cursor-pointer"
+                                  >
+                                    <CartesianGrid vertical={false} />
+                                    <XAxis dataKey="name" tickLine={false} axisLine={false} tickMargin={8} className="text-xs" />
+                                    <YAxis type="number" dataKey="complaints" allowDecimals={false} />
+                                    <ChartTooltip
+                                      cursor={true}
+                                      content={<ChartTooltipContent indicator="dot" />}
+                                    />
+                                    <Bar dataKey="complaints" radius={[4, 4, 0, 0]}>
+                                      {statusBreakdownData.map((entry, index) => (
+                                          <Cell key={`cell-${index}`} fill={entry.fill} />
+                                      ))}
+                                    </Bar>
+                                  </BarChart>
+                                </ChartContainer>
+                            </CardContent>
+                        </Card>
+
+                          <Card>
+                            <CardHeader>
+                              <CardTitle>Common Issue Types</CardTitle>
+                              <CardDescription>Breakdown by AI-generated tags.</CardDescription>
+                            </CardHeader>
+                            <CardContent>
+                              {tagBreakdownData.length > 0 ? (
+                                <ChartContainer config={tagBreakdownChartConfig} className="h-[300px] w-full">
+                                    <PieChart accessibilityLayer>
+                                        <ChartTooltip content={<ChartTooltipContent hideLabel />} />
+                                        <Pie data={tagBreakdownData} dataKey="value" nameKey="name" innerRadius={60} outerRadius={85} strokeWidth={5}>
+                                            {tagBreakdownData.map((entry) => (
+                                                <Cell key={`cell-${entry.name}`} fill={`var(--color-${entry.name})`} />
+                                            ))}
+                                        </Pie>
+                                        <ChartLegend content={<ChartLegendContent nameKey="name" />} layout="vertical" align="right" verticalAlign="middle" />
+                                    </PieChart>
+                                </ChartContainer>
+                              ) : (
+                                <div className="flex h-[300px] w-full flex-col items-center justify-center text-center">
+                                    <Tag className="h-12 w-12 text-muted-foreground" />
+                                    <p className="mt-4 text-sm font-medium text-muted-foreground">No Tag Data Available</p>
+                                    <p className="text-xs text-muted-foreground">Tags will appear here as complaints are processed by AI.</p>
+                                </div>
+                              )}
+                            </CardContent>
+                          </Card>
+                      </div>
+
+                    </div>
+                  ) : (
+                    <div className="flex h-[450px] w-full flex-col items-center justify-center text-center">
+                        <BarChart2 className="h-12 w-12 text-muted-foreground" />
+                        <p className="mt-4 text-sm font-medium text-muted-foreground">No Complaints Found</p>
+                        <p className="text-xs text-muted-foreground">There is no data for the current selection.</p>
+                    </div>
+                  )
                 )}
-              </TableBody>
-            </Table>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
+              </>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <div className="flex justify-between items-center">
+              <div>
+                <CardTitle className="flex items-center gap-2"><List className="h-5 w-5" /> Filtered Grievance Data</CardTitle>
+                <CardDescription>
+                  The raw data corresponding to your current filter selections.
+                </CardDescription>
+              </div>
+              {statusFilter !== 'All' && (
+                <div className="flex items-center gap-2 text-sm">
+                  <span className="text-muted-foreground">Active Filter:</span>
+                  <Badge variant="secondary" className="text-base">{statusFilter}</Badge>
+                  <Button variant="ghost" size="sm" onClick={() => setStatusFilter('All')} className="text-muted-foreground hover:text-foreground">
+                    <FilterX className="mr-2 h-4 w-4" />
+                    Clear
+                  </Button>
+                </div>
+              )}
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Complaint No.</TableHead>
+                    <TableHead>Title</TableHead>
+                    <TableHead>Department</TableHead>
+                    <TableHead>Priority</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Submitted By</TableHead>
+                    <TableHead>Submitted On</TableHead>
+                    <TableHead>Deadline</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {loadingData ? (
+                    [...Array(5)].map((_, i) => (
+                      <TableRow key={i}>
+                        <TableCell colSpan={9}><Skeleton className="h-8 w-full" /></TableCell>
+                      </TableRow>
+                    ))
+                  ) : tableFilteredComplaints.length > 0 ? (
+                    tableFilteredComplaints.map((c) => {
+                      let isUrgent = false;
+                      if (c.priority === 'High' && c.status === 'Pending' && c.deadline) {
+                          try {
+                              const deadlineDate = parseISO(c.deadline);
+                              deadlineDate.setHours(23, 59, 59, 999);
+                              const now = new Date();
+                              const hoursUntilDeadline = differenceInHours(deadlineDate, now);
+                              if (hoursUntilDeadline >= 0 && hoursUntilDeadline <= 24) {
+                                  isUrgent = true;
+                              }
+                          } catch(e) {
+                              // Invalid date format, ignore
+                          }
+                      }
+                      return (
+                          <TableRow key={c.id} className={cn(isUrgent && "bg-destructive/10")}>
+                            <TableCell className="font-medium text-primary">{c.applicationNumber}</TableCell>
+                            <TableCell>{c.title}</TableCell>
+                            <TableCell>{c.category}</TableCell>
+                            <TableCell>
+                              <Badge variant={c.priority === 'High' ? 'destructive' : c.priority === 'Medium' ? 'secondary' : 'outline'}>
+                                {c.priority || 'N/A'}
+                              </Badge>
+                            </TableCell>
+                            <TableCell>
+                              <Badge className={cn(statusStyles[c.status], "font-medium")}>{c.status}</Badge>
+                            </TableCell>
+                            <TableCell>{c.userName}</TableCell>
+                            <TableCell>{format(c.createdAt.toDate(), "dd MMM, yyyy")}</TableCell>
+                            <TableCell className="text-destructive font-medium">{c.deadline ? format(parseISO(c.deadline), "dd MMM, yyyy") : 'N/A'}</TableCell>
+                            <TableCell className="text-right">
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button variant="ghost" className="h-8 w-8 p-0">
+                                    <span className="sr-only">Open menu</span>
+                                    <MoreHorizontal className="h-4 w-4" />
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                  <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                                  <DropdownMenuItem onClick={() => handleViewDetails(c)} className="cursor-pointer">
+                                      <List className="mr-2 h-4 w-4" />
+                                      View Details
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => toast({ title: 'Reminder Sent!', description: `A reminder has been sent to the ${c.category} department.` })}>
+                                      <BellRing className="mr-2 h-4 w-4" />
+                                      Remind Department
+                                  </DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            </TableCell>
+                          </TableRow>
+                      )
+                    })
+                  ) : (
+                    <TableRow>
+                      <TableCell colSpan={9} className="h-24 text-center">
+                        No grievances match your filter criteria.
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Dialog open={isDetailModalOpen} onOpenChange={setIsDetailModalOpen}>
+        <DialogContent className="sm:max-w-3xl">
+          {selectedComplaint && (
+            <>
+              <DialogHeader className="pr-12">
+                <DialogTitle className="text-2xl font-bold">{selectedComplaint.title}</DialogTitle>
+                <DialogDescription className="flex items-center gap-2 pt-1">
+                  <span className="font-mono text-sm text-foreground">#{selectedComplaint.applicationNumber}</span>
+                  <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleCopyToClipboard(selectedComplaint.applicationNumber)}>
+                    <Copy className="h-3 w-3"/>
+                  </Button>
+                </DialogDescription>
+              </DialogHeader>
+              <ScrollArea className="max-h-[70vh] pr-6">
+                <div className="space-y-6 my-4">
+                    {/* CORE COMPLAINT INFORMATION */}
+                    <div className="space-y-4">
+                        <h3 className="text-lg font-semibold border-b pb-2">Core Complaint Information</h3>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4 text-sm">
+                            <div>
+                                <p className="font-medium text-muted-foreground">Submission Date</p>
+                                <p>{formatDate(selectedComplaint.createdAt)}</p>
+                            </div>
+                            <div>
+                                <p className="font-medium text-muted-foreground">Last Updated</p>
+                                <p>{formatDate(selectedComplaint.updatedAt)}</p>
+                            </div>
+                            <div className="md:col-span-2">
+                                <p className="font-medium text-muted-foreground flex items-center gap-2"><User className="h-4 w-4"/> Citizen Profile</p>
+                                <div className="mt-1 flex items-center gap-4 rounded-md border p-3">
+                                   <div>
+                                     <p className="font-semibold">{citizenProfile?.fullName}</p>
+                                     <p className="text-xs text-muted-foreground">{citizenProfile?.email}</p>
+                                   </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div>
+                            <p className="font-medium text-muted-foreground mb-1">Description</p>
+                            <p className="p-4 rounded-md bg-muted/50 border text-foreground/80">{selectedComplaint.description}</p>
+                        </div>
+                        {(selectedComplaint.photoURL || selectedComplaint.videoURL) && (
+                            <div>
+                                <p className="font-medium text-muted-foreground mb-2">Evidence</p>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    {selectedComplaint.photoURL && (
+                                        <div className="space-y-2">
+                                            <h4 className="font-medium flex items-center gap-2 text-sm"><Camera className="h-4 w-4"/> Photo</h4>
+                                            <div className="relative aspect-video w-full rounded-lg overflow-hidden border">
+                                                <Image src={selectedComplaint.photoURL} alt="Complaint Photo" fill style={{objectFit: "cover"}} />
+                                            </div>
+                                        </div>
+                                    )}
+                                    {selectedComplaint.videoURL && (
+                                        <div className="space-y-2">
+                                            <h4 className="font-medium flex items-center gap-2 text-sm"><Video className="h-4 w-4"/> Video</h4>
+                                            <video src={selectedComplaint.videoURL} controls className="w-full rounded-lg border bg-black"></video>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                    
+                    <Separator />
+
+                    {/* ADMINISTRATIVE CONTEXT */}
+                    <div className="space-y-4">
+                         <h3 className="text-lg font-semibold border-b pb-2">Administrative Context</h3>
+                         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4 text-sm">
+                            <div>
+                                <p className="font-medium text-muted-foreground">Assigned Department</p>
+                                <p><Badge variant="outline">{selectedComplaint.category}</Badge></p>
+                            </div>
+                            <div>
+                                <p className="font-medium text-muted-foreground">Current Status</p>
+                                <p><Badge className={cn(statusStyles[selectedComplaint.status], "font-medium")}>{selectedComplaint.status}</Badge></p>
+                            </div>
+                            <div>
+                                <p className="font-medium text-muted-foreground flex items-center gap-2"><ShieldAlert className="h-4 w-4"/> Priority</p>
+                                <p><Badge className={cn(priorityStyles[selectedComplaint.priority || 'default'])}>{selectedComplaint.priority || 'N/A'}</Badge></p>
+                            </div>
+                            <div>
+                                <p className="font-medium text-muted-foreground flex items-center gap-2"><FileWarningIcon className="h-4 w-4"/> Severity</p>
+                                <p><Badge className={cn(severityStyles[selectedComplaint.severity || 'default'])}>{selectedComplaint.severity || 'N/A'}</Badge></p>
+                            </div>
+                             <div>
+                                <p className="font-medium text-muted-foreground">Resolution Deadline</p>
+                                <p className="font-semibold text-destructive">{selectedComplaint.deadline ? format(parseISO(selectedComplaint.deadline), 'PPP') : 'N/A'}</p>
+                            </div>
+                         </div>
+                         {selectedComplaint.location && (
+                            <div>
+                                <p className="font-medium text-muted-foreground flex items-center gap-2"><MapPin className="h-4 w-4"/> Geographic Data</p>
+                                <div className="mt-1 flex items-center justify-between gap-4 rounded-md border p-3">
+                                    <p className="text-foreground/90">{selectedComplaint.location}</p>
+                                    {selectedComplaint.coordinates && (
+                                        <Button asChild variant="outline" size="sm">
+                                            <a href={`https://www.google.com/maps?q=${selectedComplaint.coordinates.lat},${selectedComplaint.coordinates.lng}`} target="_blank" rel="noopener noreferrer">
+                                                <ExternalLink className="mr-2 h-3 w-3"/> Map
+                                            </a>
+                                        </Button>
+                                    )}
+                                </div>
+                            </div>
+                         )}
+                    </div>
+                </div>
+              </ScrollArea>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
