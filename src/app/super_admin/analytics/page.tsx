@@ -674,10 +674,10 @@ export default function AnalyticsPage() {
               )}
             </div>
           </CardHeader>
-          <CardContent>
-            <div className="overflow-x-auto">
+          <CardContent className="p-0">
+            <div className="relative max-h-[60vh] overflow-auto">
               <Table>
-                <TableHeader>
+                <TableHeader className="sticky top-0 z-10 bg-muted/95 backdrop-blur supports-[backdrop-filter]:bg-muted/60">
                   <TableRow>
                     <TableHead>Complaint No.</TableHead>
                     <TableHead>Title</TableHead>
