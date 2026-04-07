@@ -1,21 +1,27 @@
 
 rules_version = '2';
 service cloud.firestore {
+  // Helper function to check if user is not disabled.
+  function isNotDisabled() {
+    // Check if the 'disabled' field is not explicitly true. Undefined/false are treated as active.
+    return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.disabled != true;
+  }
+
   // Helper function to check if the user is a super admin.
   function isSuperAdmin() {
-    return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'super_admin';
+    return request.auth != null && isNotDisabled() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'super_admin';
   }
 
   // Helper function to check if the user is a dept_admin for a specific department
   function isDeptAdmin(department) {
     let userDoc = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
-    return request.auth != null && userDoc.role == 'dept_admin' && userDoc.assignedDepartment == department;
+    return request.auth != null && isNotDisabled() && userDoc.role == 'dept_admin' && userDoc.assignedDepartment == department;
   }
 
   // Helper function to check if user is an admin or sub-member for a department
   function isDeptStaff(department) {
     let userDoc = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
-    return request.auth != null && (userDoc.role == 'dept_admin' || userDoc.role == 'dept_sub_member') && userDoc.assignedDepartment == department;
+    return request.auth != null && isNotDisabled() && (userDoc.role == 'dept_admin' || userDoc.role == 'dept_sub_member') && userDoc.assignedDepartment == department;
   }
 
   match /databases/{database}/documents {
@@ -24,31 +30,37 @@ service cloud.firestore {
       // or a dept_admin to create a sub-member.
       allow create: if request.auth != null && (
         (request.auth.uid == userId && request.resource.data.uid == request.auth.uid) ||
-        (isSuperAdmin() && request.resource.data.role == 'dept_admin') ||
-        (isDeptAdmin(request.resource.data.assignedDepartment) && request.resource.data.role == 'dept_sub_member')
+        isSuperAdmin() ||
+        isDeptAdmin(request.resource.data.assignedDepartment)
       );
 
       // A user can read their own document. A super admin can read any user document.
       // A dept admin can read profiles of their sub-members.
-      allow read: if (request.auth != null && request.auth.uid == userId) || isSuperAdmin() ||
-                   (isDeptAdmin(resource.data.assignedDepartment) && resource.data.role == 'dept_sub_member');
+      allow read: if (request.auth != null && isNotDisabled() && request.auth.uid == userId) || isSuperAdmin() || isDeptAdmin(resource.data.assignedDepartment);
       
-      // A user can update their own document. A super admin can also update any document.
-      allow update: if (request.auth != null && request.auth.uid == userId) || isSuperAdmin();
+      // A user can update their own document, but not their role or disabled status. 
+      // A super admin can update any document, including the 'disabled' flag.
+      allow update: if isSuperAdmin() || (
+        request.auth != null && 
+        isNotDisabled() && 
+        request.auth.uid == userId &&
+        request.resource.data.role == resource.data.role &&
+        request.resource.data.disabled == resource.data.disabled
+      );
 
-      // Only a user can delete their own document. Super admins cannot delete users from the client.
-      allow delete: if request.auth != null && request.auth.uid == userId;
+      // Only an active user can delete their own document. Super admins cannot delete users from the client.
+      allow delete: if request.auth != null && isNotDisabled() && request.auth.uid == userId;
     }
     
     match /complaints/{complaintId} {
-      // Any authenticated user can create a complaint, as long as they are the owner.
-      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+      // Any authenticated, active user can create a complaint, as long as they are the owner.
+      allow create: if request.auth != null && isNotDisabled() && request.resource.data.userId == request.auth.uid;
       
-      // The user who created it, the assigned dept staff, or a super admin can read it.
-      allow read: if (request.auth != null && (resource.data.userId == request.auth.uid || isDeptStaff(resource.data.category))) || isSuperAdmin();
+      // The user who created it (if active), the assigned dept staff, or a super admin can read it.
+      allow read: if (request.auth != null && isNotDisabled() && resource.data.userId == request.auth.uid) || isDeptStaff(resource.data.category) || isSuperAdmin();
       
       function canDeptStaffUpdate() {
-        // Dept staff can only update if it's their department.
+        // Dept staff can only update if it's their department (and they are active).
         return isDeptStaff(resource.data.category) &&
           // They cannot change ownership or the original category.
           request.resource.data.userId == resource.data.userId &&
@@ -60,12 +72,23 @@ service cloud.firestore {
           );
       }
       
-      // A user can update their own complaint only if its status is 'Pending'.
+      // An active user can update their own complaint only if its status is 'Pending'.
       // A Dept Staff can update a complaint based on defined rules.
-      allow update: if (request.auth != null && resource.data.userId == request.auth.uid && resource.data.status == 'Pending') || canDeptStaffUpdate();
+      allow update: if (request.auth != null && isNotDisabled() && resource.data.userId == request.auth.uid && resource.data.status == 'Pending') || canDeptStaffUpdate();
       
-      // User can withdraw (delete) their own complaint only if its status is 'Pending'. Dept admin cannot delete.
-      allow delete: if request.auth != null && resource.data.userId == request.auth.uid && resource.data.status == 'Pending';
+      // An active user can withdraw (delete) their own complaint only if its status is 'Pending'. Dept admin cannot delete.
+      allow delete: if request.auth != null && isNotDisabled() && resource.data.userId == request.auth.uid && resource.data.status == 'Pending';
+    }
+
+    match /messages/{messageId} {
+      // An active user can read a message if they are the sender or receiver.
+      allow read: if request.auth != null && isNotDisabled() && (request.auth.uid == resource.data.senderId || request.auth.uid == resource.data.receiverId);
+      
+      // An active user can create a message if they are the sender.
+      allow create: if request.auth != null && isNotDisabled() && request.resource.data.senderId == request.auth.uid;
+
+      // Messages are immutable to maintain conversation integrity.
+      allow update, delete: if false;
     }
   }
 }
