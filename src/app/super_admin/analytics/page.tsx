@@ -18,7 +18,6 @@ import {
   endOfQuarter,
   subQuarters,
   parseISO,
-  differenceInHours,
 } from "date-fns";
 import { DateRange } from "react-day-picker";
 import { cn } from "@/lib/utils";
@@ -452,9 +451,19 @@ export default function AnalyticsPage() {
     
     // Overdue Complaints
     const now = new Date();
-    const overdueComplaints = departmentFilteredComplaints.filter(c => 
-        (c.status === 'Pending' || c.status === 'In-Progress') && c.deadline && (new Date(c.deadline) < now)
-    ).length;
+    const overdueComplaints = departmentFilteredComplaints.filter(c => {
+        let isOverdue = false;
+        if ((c.status === 'Pending' || c.status === 'In-Progress' || c.status === 'Re-assignment Requested') && c.deadline) {
+            try {
+                const deadlineDate = parseISO(c.deadline);
+                deadlineDate.setHours(23, 59, 59, 999);
+                if (deadlineDate < now) {
+                    isOverdue = true;
+                }
+            } catch (e) { /* ignore */ }
+        }
+        return isOverdue;
+    }).length;
 
     // Total Workforce (Admins + Sub-members)
     const totalWorkforce = allUsers.filter(u => 
@@ -779,22 +788,21 @@ export default function AnalyticsPage() {
                     ))
                   ) : tableFilteredComplaints.length > 0 ? (
                     tableFilteredComplaints.map((c) => {
-                      let isUrgent = false;
-                      if (c.priority === 'High' && c.status === 'Pending' && c.deadline) {
+                      const now = new Date();
+                      let isOverdue = false;
+                      if ((c.status === 'Pending' || c.status === 'In-Progress' || c.status === 'Re-assignment Requested') && c.deadline) {
                           try {
                               const deadlineDate = parseISO(c.deadline);
-                              deadlineDate.setHours(23, 59, 59, 999);
-                              const now = new Date();
-                              const hoursUntilDeadline = differenceInHours(deadlineDate, now);
-                              if (hoursUntilDeadline >= 0 && hoursUntilDeadline <= 24) {
-                                  isUrgent = true;
+                              deadlineDate.setHours(23, 59, 59, 999); // Consider end of day
+                              if (deadlineDate < now) {
+                                  isOverdue = true;
                               }
-                          } catch(e) {
+                          } catch (e) {
                               // Invalid date format, ignore
                           }
                       }
                       return (
-                          <TableRow key={c.id} className={cn(isUrgent && "bg-destructive/10")}>
+                          <TableRow key={c.id} className={cn(isOverdue && "bg-destructive/10")}>
                             <TableCell className="font-medium text-primary">{c.applicationNumber}</TableCell>
                             <TableCell>{c.title}</TableCell>
                             <TableCell>{c.category}</TableCell>
