@@ -9,13 +9,24 @@ import {
   onAuthStateChanged, 
   signOut, 
   setPersistence, 
-  browserLocalPersistence 
+  browserLocalPersistence,
+  sendPasswordResetEmail
 } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
 
 // UI Components
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  DialogClose,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -31,6 +42,10 @@ export default function LoginPage() {
   const [isVerifying, setIsVerifying] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   
+  const [isForgotModalOpen, setIsForgotModalOpen] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [isSendingReset, setIsSendingReset] = useState(false);
+
   const router = useRouter();
   const { toast } = useToast();
 
@@ -110,6 +125,36 @@ export default function LoginPage() {
       setIsLoading(false);
     }
   };
+  
+  const handlePasswordReset = async () => {
+    if (!forgotEmail) {
+      toast({
+        variant: "destructive",
+        title: "Email Required",
+        description: "Please enter your email address.",
+      });
+      return;
+    }
+    setIsSendingReset(true);
+    try {
+      await sendPasswordResetEmail(auth, forgotEmail);
+      toast({
+        title: "Password Reset Email Sent",
+        description: `If an account exists for ${forgotEmail}, an email with instructions has been sent.`,
+      });
+      setIsForgotModalOpen(false);
+      setForgotEmail("");
+    } catch (error: any) {
+      console.error("Password reset error:", error);
+      toast({
+        variant: "destructive",
+        title: "Error Sending Email",
+        description: "Could not send password reset email. Please check the address and try again.",
+      });
+    } finally {
+      setIsSendingReset(false);
+    }
+  };
 
   if (isVerifying) {
     return (
@@ -125,7 +170,7 @@ export default function LoginPage() {
       <div className="w-full max-w-md animate-in fade-in zoom-in duration-300">
         <Tabs defaultValue="citizen" onValueChange={(v) => setRole(v as Role)} className="w-full">
           <div className="text-center mb-8">
-             <Link href="/" className="inline-flex items-center gap-3">
+            <Link href="/" className="inline-flex items-center gap-3">
               <LogoOfIndia className="h-12 w-12" />
               <div className="text-left border-l pl-3 border-primary/20">
                 <h1 className="text-2xl font-bold tracking-tight">CivicConnect</h1>
@@ -155,7 +200,45 @@ export default function LoginPage() {
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <Label htmlFor="password">Password</Label>
-                    <button type="button" className="text-xs text-primary hover:underline">Forgot?</button>
+                    <Dialog open={isForgotModalOpen} onOpenChange={setIsForgotModalOpen}>
+                      <DialogTrigger asChild>
+                        <Button variant="link" type="button" className="text-xs p-0 h-auto">Forgot?</Button>
+                      </DialogTrigger>
+                      <DialogContent>
+                        <DialogHeader>
+                          <DialogTitle>Reset Your Password</DialogTitle>
+                          <DialogDescription>
+                            Enter your registered email address below. We'll send you a link to reset your password.
+                          </DialogDescription>
+                        </DialogHeader>
+                        <div className="grid gap-4 py-4">
+                          <div className="grid grid-cols-4 items-center gap-4">
+                            <Label htmlFor="forgot-email" className="text-right">
+                              Email
+                            </Label>
+                            <Input
+                              id="forgot-email"
+                              type="email"
+                              value={forgotEmail}
+                              onChange={(e) => setForgotEmail(e.target.value)}
+                              className="col-span-3"
+                              placeholder="name@example.com"
+                            />
+                          </div>
+                        </div>
+                        <DialogFooter>
+                          <DialogClose asChild>
+                            <Button type="button" variant="outline" disabled={isSendingReset}>
+                              Cancel
+                            </Button>
+                          </DialogClose>
+                          <Button type="button" onClick={handlePasswordReset} disabled={isSendingReset}>
+                            {isSendingReset && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            Send Reset Link
+                          </Button>
+                        </DialogFooter>
+                      </DialogContent>
+                    </Dialog>
                   </div>
                   <div className="relative">
                     <Input
