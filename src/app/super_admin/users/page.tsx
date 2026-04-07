@@ -2,7 +2,7 @@
 "use client";
 
 import { useEffect, useState, useMemo, useTransition } from "react";
-import { onSnapshot, collection, Timestamp, doc, updateDoc } from "firebase/firestore";
+import { onSnapshot, collection, Timestamp, doc, updateDoc, query, where } from "firebase/firestore";
 import { db, auth } from "@/lib/firebase/client";
 import { sendPasswordResetEmail } from "firebase/auth";
 
@@ -13,7 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Search, Users, Shield, User, Building, MoreHorizontal, Loader2, KeyRound, UserX, UserCheck, ShieldCheck } from "lucide-react";
+import { Search, Users, Shield, User, Building, MoreHorizontal, Loader2, KeyRound, UserX, UserCheck, ShieldCheck, Briefcase, Activity, BellRinging, Phone } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { CreateDeptAdminModal } from "@/components/shared/create-dept-admin-modal";
@@ -28,8 +28,11 @@ import {
 } from "@/components/ui/dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Separator } from "@/components/ui/separator";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
-// Types
+
+// Types & Constants
 interface UserProfile {
   uid: string;
   role: "citizen" | "dept_admin" | "dept_sub_member" | "super_admin";
@@ -41,113 +44,238 @@ interface UserProfile {
   disabled?: boolean;
 }
 
+const grievanceCategories = [
+  "Water", "Electricity", "Roads", "Sanitation", "Health Department",
+  "Education Department", "Transport Department", "Revenue Department",
+  "Public Works Department", "Other"
+];
+
 function ManageUserDialog({ user, isOpen, onOpenChange, onUpdate }: { user: UserProfile | null, isOpen: boolean, onOpenChange: (open: boolean) => void, onUpdate: () => void }) {
     const { toast } = useToast();
     const [isSubmitting, startTransition] = useTransition();
 
-    if (!user) return null;
+    // State for editable fields
+    const [selectedDepartment, setSelectedDepartment] = useState(user?.assignedDepartment || "");
+    const [selectedRole, setSelectedRole] = useState(user?.role);
+    
+    // State for performance metrics
+    const [pendingWorkload, setPendingWorkload] = useState<number | null>(null);
+    const [isFetchingWorkload, setIsFetchingWorkload] = useState(false);
+
+
+    // Fetch workload when user changes
+    useEffect(() => {
+        if (user?.assignedDepartment) {
+            setIsFetchingWorkload(true);
+            const q = query(
+                collection(db, "complaints"),
+                where("category", "==", user.assignedDepartment),
+                where("status", "in", ["Pending", "In-Progress", "Re-assignment Requested"])
+            );
+            const unsubscribe = onSnapshot(q, (snapshot) => {
+                setPendingWorkload(snapshot.size);
+                setIsFetchingWorkload(false);
+            }, () => {
+                setIsFetchingWorkload(false);
+                setPendingWorkload(null);
+            });
+            return () => unsubscribe();
+        } else {
+            setPendingWorkload(0);
+        }
+    }, [user]);
+
+    // Reset form state when dialog opens for a new user
+    useEffect(() => {
+        if (user) {
+            setSelectedDepartment(user.assignedDepartment || "");
+            setSelectedRole(user.role);
+        }
+    }, [user, isOpen]);
+    
+    const handleSaveChanges = () => {
+        if (!user) return;
+        startTransition(async () => {
+            try {
+                const userRef = doc(db, "users", user.uid);
+                const updates: any = {};
+                if (selectedDepartment !== user.assignedDepartment) {
+                    updates.assignedDepartment = selectedDepartment;
+                }
+                if (selectedRole !== user.role) {
+                    updates.role = selectedRole;
+                }
+
+                if (Object.keys(updates).length > 0) {
+                    await updateDoc(userRef, updates);
+                    toast({
+                        title: "User Updated",
+                        description: `${user.fullName}'s profile has been updated.`,
+                    });
+                    onUpdate();
+                } else {
+                     toast({
+                        title: "No Changes",
+                        description: "No changes were detected to save.",
+                    });
+                }
+            } catch (error: any) {
+                console.error("Error updating user:", error);
+                toast({ variant: "destructive", title: "Update Failed", description: error.message });
+            }
+        });
+    };
 
     const handleSendPasswordReset = () => {
+        if (!user) return;
         startTransition(async () => {
             try {
                 await sendPasswordResetEmail(auth, user.email);
-                toast({
-                    title: "Password Reset Email Sent",
-                    description: `An email has been sent to ${user.email} with instructions to reset their password.`,
-                });
+                toast({ title: "Password Reset Email Sent", description: `An email has been sent to ${user.email}.` });
             } catch (error: any) {
                 console.error("Error sending password reset email:", error);
-                toast({
-                    variant: "destructive",
-                    title: "Failed to Send Email",
-                    description: error.message,
-                });
+                toast({ variant: "destructive", title: "Failed to Send Email", description: error.message });
             }
         });
     };
 
     const handleToggleSuspend = () => {
+        if (!user) return;
         startTransition(async () => {
             try {
                 const userRef = doc(db, "users", user.uid);
-                await updateDoc(userRef, {
-                    disabled: !user.disabled,
-                });
-                toast({
-                    title: `Account ${user.disabled ? "Re-activated" : "Suspended"}`,
-                    description: `${user.fullName}'s account has been ${user.disabled ? "re-activated" : "suspended"}.`,
-                });
+                await updateDoc(userRef, { disabled: !user.disabled });
+                toast({ title: `Account ${user.disabled ? "Re-activated" : "Suspended"}`, description: `${user.fullName}'s account has been ${user.disabled ? "re-activated" : "suspended"}.` });
                 onUpdate();
                 onOpenChange(false);
             } catch (error: any) {
                 console.error("Error updating user status:", error);
-                toast({
-                    variant: "destructive",
-                    title: "Update Failed",
-                    description: error.message,
-                });
+                toast({ variant: "destructive", title: "Update Failed", description: error.message });
             }
         });
     };
     
+    if (!user) return null;
+
+    const canBeManaged = user.role === 'dept_admin' || user.role === 'dept_sub_member';
+
     return (
         <Dialog open={isOpen} onOpenChange={onOpenChange}>
-            <DialogContent>
+            <DialogContent className="max-w-4xl">
                 <DialogHeader>
-                    <DialogTitle>Manage: {user.fullName}</DialogTitle>
+                    <DialogTitle className="text-2xl">Manage: {user.fullName}</DialogTitle>
                     <DialogDescription>
                         {user.email} - <Badge variant="secondary">{user.role.replace('_', ' ')}</Badge>
+                        {user.disabled && <Badge variant="destructive" className="ml-2">SUSPENDED</Badge>}
                     </DialogDescription>
                 </DialogHeader>
-                <div className="py-4 space-y-6">
-                    <div className="space-y-4">
-                        <h3 className="text-lg font-semibold">Account & Security</h3>
-                        <div className="space-y-3">
-                           <div className="flex items-center justify-between rounded-lg border p-4">
-                                <div>
-                                    <p className="font-medium">Reset Password</p>
-                                    <p className="text-sm text-muted-foreground">Send a password reset link to the user's email.</p>
+                <ScrollArea className="max-h-[70vh]">
+                    <div className="py-4 pr-6 grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
+                        {/* Section 1: Departmental Assignment */}
+                        <div className="space-y-4">
+                            <h3 className="text-lg font-semibold flex items-center gap-2"><Briefcase /> Departmental Assignment</h3>
+                            <div className="space-y-3 pl-8">
+                                <div className="space-y-2">
+                                    <Label htmlFor="dept-transfer">Transfer Department</Label>
+                                    <Select value={selectedDepartment} onValueChange={setSelectedDepartment} disabled={!canBeManaged || isSubmitting}>
+                                        <SelectTrigger id="dept-transfer"><SelectValue placeholder="Select department" /></SelectTrigger>
+                                        <SelectContent>
+                                            {grievanceCategories.map(cat => <SelectItem key={cat} value={cat}>{cat}</SelectItem>)}
+                                        </SelectContent>
+                                    </Select>
                                 </div>
-                                <Button onClick={handleSendPasswordReset} disabled={isSubmitting}>
-                                    {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <KeyRound className="mr-2 h-4 w-4" />}
-                                    Send Email
-                                </Button>
-                           </div>
-                           <div className="flex items-center justify-between rounded-lg border p-4">
-                                <div>
-                                    <p className="font-medium">Two-Factor Authentication</p>
-                                    <p className="text-sm text-muted-foreground">Reset 2FA if the user loses their device.</p>
+                                <div className="space-y-2">
+                                    <Label htmlFor="role-escalation">Role Escalation</Label>
+                                    <Select value={selectedRole} onValueChange={(val) => setSelectedRole(val as UserProfile['role'])} disabled={!canBeManaged || isSubmitting}>
+                                        <SelectTrigger id="role-escalation"><SelectValue placeholder="Select role" /></SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="dept_sub_member">Department Member</SelectItem>
+                                            <SelectItem value="dept_admin">Department Admin</SelectItem>
+                                        </SelectContent>
+                                    </Select>
                                 </div>
-                                <Button disabled>
-                                    <ShieldCheck className="mr-2 h-4 w-4" />
-                                    Reset 2FA
+                                 <Button onClick={handleSaveChanges} disabled={isSubmitting || !canBeManaged}>
+                                    {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                                    Save Assignment Changes
                                 </Button>
+                            </div>
+                        </div>
+
+                        {/* Section 2: Performance */}
+                        <div className="space-y-4">
+                            <h3 className="text-lg font-semibold flex items-center gap-2"><Activity /> Performance & Activity</h3>
+                             <div className="space-y-3 pl-8">
+                                <Card>
+                                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                                        <CardTitle className="text-sm font-medium">Pending Workload</CardTitle>
+                                        <Briefcase className="h-4 w-4 text-muted-foreground"/>
+                                    </CardHeader>
+                                    <CardContent>
+                                        <div className="text-2xl font-bold">
+                                            {isFetchingWorkload ? <Loader2 className="h-6 w-6 animate-spin"/> : pendingWorkload}
+                                        </div>
+                                        <p className="text-xs text-muted-foreground">Active complaints in their department</p>
+                                    </CardContent>
+                                </Card>
+                                <Button variant="outline" className="w-full" disabled>View Audit Logs (Soon)</Button>
+                                <Button variant="outline" className="w-full" disabled>View Login History (Soon)</Button>
+                            </div>
+                        </div>
+
+                        {/* Section 3: Account & Security */}
+                        <div className="space-y-4">
+                            <h3 className="text-lg font-semibold flex items-center gap-2"><ShieldCheck/> Account & Security</h3>
+                             <div className="space-y-3 pl-8">
+                                <div className="flex items-center justify-between rounded-lg border p-3">
+                                    <p className="font-medium text-sm">Reset Password</p>
+                                    <Button size="sm" onClick={handleSendPasswordReset} disabled={isSubmitting}><KeyRound className="mr-2 h-4 w-4" /> Send Email</Button>
+                                </div>
+                                <div className="flex items-center justify-between rounded-lg border p-3">
+                                    <p className="font-medium text-sm">Two-Factor Auth</p>
+                                    <Button size="sm" disabled>Reset 2FA</Button>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Section 4: Communication */}
+                        <div className="space-y-4">
+                            <h3 className="text-lg font-semibold flex items-center gap-2"><Phone /> Communication</h3>
+                            <div className="space-y-3 pl-8">
+                                <div className="space-y-2">
+                                    <Label>Contact Email</Label>
+                                    <Input value={user.email} disabled />
+                                </div>
+                                <Button variant="outline" className="w-full" disabled><BellRinging className="mr-2"/> Notification Preferences (Soon)</Button>
+                            </div>
+                        </div>
+
+                         {/* Section 5: Danger Zone */}
+                        <div className="md:col-span-2 pt-4">
+                           <Separator />
+                           <div className="mt-6">
+                            <h3 className="text-lg font-semibold text-destructive mb-2">Danger Zone</h3>
+                             <Alert variant="destructive">
+                                <UserX className="h-4 w-4" />
+                                <AlertTitle>Suspend or Re-activate Account</AlertTitle>
+                                <AlertDescription>
+                                    Suspending an account revokes access. Re-activating restores it. This action is reversible.
+                                </AlertDescription>
+                                <Button
+                                    variant={user.disabled ? "outline" : "destructive"}
+                                    className="mt-4 w-full"
+                                    onClick={handleToggleSuspend}
+                                    disabled={isSubmitting}
+                                >
+                                    {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : (
+                                        user.disabled ? <UserCheck className="mr-2 h-4 w-4" /> : <UserX className="mr-2 h-4 w-4" />
+                                    )}
+                                    {user.disabled ? 'Re-activate Account' : 'Suspend Account'}
+                                </Button>
+                            </Alert>
                            </div>
                         </div>
                     </div>
-                    <Separator />
-                    <div className="space-y-4">
-                        <h3 className="text-lg font-semibold text-destructive">Danger Zone</h3>
-                        <Alert variant="destructive">
-                            <UserX className="h-4 w-4" />
-                            <AlertTitle>Suspend Account</AlertTitle>
-                            <AlertDescription>
-                                Suspending an account will immediately revoke the user's access to the portal. Their data will be preserved.
-                            </AlertDescription>
-                            <Button
-                                variant={user.disabled ? "outline" : "destructive"}
-                                className="mt-4 w-full"
-                                onClick={handleToggleSuspend}
-                                disabled={isSubmitting}
-                            >
-                                {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : (
-                                    user.disabled ? <UserCheck className="mr-2 h-4 w-4" /> : <UserX className="mr-2 h-4 w-4" />
-                                )}
-                                {user.disabled ? 'Re-activate Account' : 'Suspend Account'}
-                            </Button>
-                        </Alert>
-                    </div>
-                </div>
+                </ScrollArea>
                  <DialogFooter>
                     <Button variant="outline" onClick={() => onOpenChange(false)}>Close</Button>
                 </DialogFooter>
