@@ -667,12 +667,27 @@ export default function AnalyticsPage() {
                                 <ChartContainer config={tagBreakdownChartConfig} className="h-[300px] w-full">
                                     <PieChart accessibilityLayer>
                                         <ChartTooltip content={<ChartTooltipContent hideLabel />} />
-                                        <Pie data={tagBreakdownData} dataKey="value" nameKey="name" innerRadius={60} outerRadius={85} strokeWidth={5}>
+                                        <Pie 
+                                          data={tagBreakdownData} 
+                                          dataKey="value" 
+                                          nameKey="name" 
+                                          innerRadius={60} 
+                                          outerRadius={85} 
+                                          strokeWidth={5}
+                                          cx="35%"
+                                          cy="50%"
+                                        >
                                             {tagBreakdownData.map((entry) => (
                                                 <Cell key={`cell-${entry.name}`} fill={`var(--color-${entry.name})`} />
                                             ))}
                                         </Pie>
-                                        <ChartLegend content={<ChartLegendContent nameKey="name" />} layout="vertical" align="right" verticalAlign="middle" />
+                                        <ChartLegend 
+                                          content={<ChartLegendContent nameKey="name" />} 
+                                          layout="vertical" 
+                                          align="right" 
+                                          verticalAlign="middle" 
+                                          wrapperStyle={{ overflowY: 'auto', maxHeight: '100%' }}
+                                        />
                                     </PieChart>
                                 </ChartContainer>
                               ) : (
@@ -940,4 +955,3 @@ export default function AnalyticsPage() {
     </>
   );
 }
-
