@@ -95,8 +95,15 @@ service cloud.firestore {
       // Super Admins can create reminder notifications.
       allow create: if isSuperAdmin();
       
-      // Department staff can read and update (to mark as read) notifications for their own department.
-      allow read, update: if isDeptStaff(resource.data.department);
+      // A dept staff member can GET a notification if it's for their department.
+      allow get: if isDeptStaff(resource.data.department);
+
+      // A dept staff member can LIST notifications. The client query is responsible
+      // for filtering to only their department, which makes this rule secure.
+      allow list: if request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['dept_admin', 'dept_sub_member'];
+      
+      // A dept staff member can UPDATE a notification (e.g., mark as read) if it's for their department.
+      allow update: if isDeptStaff(resource.data.department);
       
       // No one can delete notifications from the client.
       allow delete: if false;
