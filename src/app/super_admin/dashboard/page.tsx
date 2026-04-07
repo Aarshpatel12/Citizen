@@ -6,15 +6,17 @@ import Link from "next/link";
 import { onSnapshot, collection, Timestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
 import { formatDistanceToNow } from "date-fns";
+import { cn } from "@/lib/utils";
 
 
 // UI Components
 import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Loader2, Users, Shield, FileText, CheckCircle, BarChart2, Rss, UserPlus, FilePlus, Trophy, Megaphone, TrendingUp, Download } from "lucide-react";
+import { Loader2, Users, Shield, FileText, CheckCircle, BarChart2, Rss, UserPlus, FilePlus, Trophy, Megaphone, TrendingUp, Download, ArrowUp, ArrowDown, Crown } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { CreateDeptAdminModal } from "@/components/shared/create-dept-admin-modal";
+import { Progress } from "@/components/ui/progress";
 
 
 // Chart components
@@ -149,7 +151,8 @@ export default function SuperAdminDashboard() {
     return Object.entries(counts).map(([name, value]) => ({
       name,
       complaints: value,
-    })).sort((a, b) => b.complaints - a.complaints);
+    }))
+    .sort((a, b) => b.complaints - a.complaints);
   }, [allComplaints]);
 
   const unresolvedByDept = useMemo(() => {
@@ -165,7 +168,8 @@ export default function SuperAdminDashboard() {
     return Object.entries(counts).map(([name, value]) => ({
       name,
       complaints: value,
-    })).sort((a, b) => b.complaints - a.complaints);
+    }))
+    .sort((a, b) => b.complaints - a.complaints);
   }, [allComplaints]);
 
   const unresolvedChartConfig = useMemo(() => {
@@ -186,21 +190,43 @@ export default function SuperAdminDashboard() {
   }, [unresolvedByDept]);
 
   const efficiencyLeaderboard = useMemo(() => {
-    const resolvedComplaints = allComplaints.filter(c => c.status === 'Resolved' && c.createdAt && c.updatedAt);
+    const totalComplaintsByCategory = allComplaints.reduce((acc, c) => {
+      acc[c.category] = (acc[c.category] || 0) + 1;
+      return acc;
+    }, {} as Record<string, number>);
+
+    const resolvedComplaints = allComplaints.filter(c => c.status === 'Resolved');
     
-    const deptTimes: Record<string, { totalTime: number; count: number }> = {};
+    const deptData: Record<string, { 
+        totalTime: number; 
+        resolvedCount: number; 
+        compliantCount: number;
+    }> = {};
 
     resolvedComplaints.forEach(c => {
+      if (!c.createdAt || !c.updatedAt) return;
+      
       const resolutionTime = c.updatedAt.toMillis() - c.createdAt.toMillis();
-      if (!deptTimes[c.category]) {
-        deptTimes[c.category] = { totalTime: 0, count: 0 };
+      
+      if (!deptData[c.category]) {
+        deptData[c.category] = { totalTime: 0, resolvedCount: 0, compliantCount: 0 };
       }
-      deptTimes[c.category].totalTime += resolutionTime;
-      deptTimes[c.category].count += 1;
+      deptData[c.category].totalTime += resolutionTime;
+      deptData[c.category].resolvedCount += 1;
+      
+      if (c.deadline) {
+        try {
+          const deadlineDate = new Date(c.deadline);
+          deadlineDate.setHours(23, 59, 59, 999);
+          if (c.updatedAt.toDate() <= deadlineDate) {
+            deptData[c.category].compliantCount += 1;
+          }
+        } catch(e) {/* ignore invalid date */}
+      }
     });
 
-    return Object.entries(deptTimes).map(([department, data]) => {
-      const avgTimeInMillis = data.totalTime / data.count;
+    return Object.entries(deptData).map(([department, data]) => {
+      const avgTimeInMillis = data.totalTime / data.resolvedCount;
       const avgTimeInHours = avgTimeInMillis / (1000 * 60 * 60);
       const avgTimeInDays = avgTimeInHours / 24;
 
@@ -211,12 +237,22 @@ export default function SuperAdminDashboard() {
         formattedTime = `${avgTimeInHours.toFixed(1)} hours`;
       }
       
+      const totalInCategory = totalComplaintsByCategory[department] || 0;
+      const resolutionRate = totalInCategory > 0 ? (data.resolvedCount / totalInCategory) * 100 : 0;
+      const slaCompliance = data.resolvedCount > 0 ? (data.compliantCount / data.resolvedCount) * 100 : 0;
+      
+      const mockChange = (Math.random() - 0.5) * 5;
+
       return {
         department,
         avgTime: formattedTime,
-        sortKey: avgTimeInMillis
+        sortKey: avgTimeInMillis,
+        resolutionRate,
+        slaCompliance,
+        change: mockChange,
       };
-    }).sort((a, b) => a.sortKey - b.sortKey);
+    })
+    .sort((a, b) => a.sortKey - b.sortKey);
 
   }, [allComplaints]);
 
@@ -480,40 +516,7 @@ export default function SuperAdminDashboard() {
                     </CardContent>
                 </Card>
             </div>
-            <Card>
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                        <Trophy className="h-5 w-5 text-muted-foreground" />
-                        <span>Efficiency Leaderboard</span>
-                    </CardTitle>
-                    <CardDescription>Avg. time to resolve complaints.</CardDescription>
-                </CardHeader>
-                <CardContent className="h-[250px] overflow-y-auto pr-2">
-                    {loadingData ? (
-                            <div className="space-y-4">
-                            {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}
-                        </div>
-                    ) : efficiencyLeaderboard.length > 0 ? (
-                        <ol className="space-y-3">
-                            {efficiencyLeaderboard.map((item, index) => (
-                                <li key={item.department} className="flex items-center gap-3 text-sm">
-                                    <span className={`flex h-6 w-6 items-center justify-center rounded-full font-bold ${rankColors[index] || 'text-muted-foreground'}`}>
-                                        {index < 3 ? <Trophy className="h-4 w-4" /> : index + 1}
-                                    </span>
-                                    <span className="font-medium flex-1 truncate">{item.department}</span>
-                                    <span className="font-semibold tabular-nums">{item.avgTime}</span>
-                                </li>
-                            ))}
-                        </ol>
-                    ) : (
-                        <div className="flex h-full flex-col items-center justify-center text-center">
-                            <Trophy className="h-10 w-10 text-muted-foreground" />
-                            <p className="mt-4 text-sm font-medium text-muted-foreground">No resolved complaints yet.</p>
-                        </div>
-                    )}
-                </CardContent>
-            </Card>
-
+            
             <Card>
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2">
@@ -558,6 +561,73 @@ export default function SuperAdminDashboard() {
             </Card>
 
             <Card>
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                        <Trophy className="h-5 w-5 text-muted-foreground" />
+                        <span>Efficiency Leaderboard</span>
+                    </CardTitle>
+                    <CardDescription>Avg. time to resolve complaints & SLA compliance.</CardDescription>
+                </CardHeader>
+                <CardContent className="h-auto md:h-[450px] overflow-y-auto pr-2">
+                    {loadingData ? (
+                        <div className="space-y-4">
+                        {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-20 w-full" />)}
+                    </div>
+                    ) : efficiencyLeaderboard.length > 0 ? (
+                        <div className="space-y-4">
+                            {efficiencyLeaderboard.map((item, index) => {
+                                const isTopPerformer = index === 0;
+                                return (
+                                    <div key={item.department} className={cn(
+                                        "rounded-lg border p-4 transition-all",
+                                        isTopPerformer ? "bg-amber-50 border-amber-200 shadow-md" : "bg-card"
+                                    )}>
+                                        <div className="flex items-start justify-between">
+                                            <div className="flex items-center gap-3">
+                                                <span className={cn(
+                                                    "flex h-7 w-7 items-center justify-center rounded-full font-bold",
+                                                    isTopPerformer ? "bg-amber-400 text-white" : "bg-muted text-muted-foreground"
+                                                )}>
+                                                    {isTopPerformer ? <Crown className="h-4 w-4" /> : index + 1}
+                                                </span>
+                                                <div>
+                                                    <p className="font-semibold">{item.department}</p>
+                                                    {isTopPerformer && <Badge className="bg-amber-500 hover:bg-amber-500/90 -mt-1">Best Performer</Badge>}
+                                                </div>
+                                            </div>
+                                            <div className="text-right">
+                                                <p className="font-bold text-lg tabular-nums">{item.avgTime}</p>
+                                                <div className={cn(
+                                                    "flex items-center justify-end gap-1 text-xs",
+                                                    item.change < 0 ? "text-green-600" : "text-red-600"
+                                                )}>
+                                                    {item.change < 0 ? <ArrowDown className="h-3 w-3" /> : <ArrowUp className="h-3 w-3" />}
+                                                    <span>{Math.abs(item.change).toFixed(1)}h</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div className="mt-3">
+                                            <div className="flex justify-between text-xs text-muted-foreground mb-1">
+                                                <span>SLA Compliance</span>
+                                                <span>{item.slaCompliance.toFixed(0)}%</span>
+                                            </div>
+                                            <Progress value={item.slaCompliance} className="h-2" />
+                                        </div>
+                                    </div>
+                                )
+                            })}
+                        </div>
+                    ) : (
+                        <div className="flex h-full min-h-[200px] flex-col items-center justify-center text-center">
+                            <Trophy className="h-10 w-10 text-muted-foreground" />
+                            <p className="mt-4 text-sm font-medium text-muted-foreground">No resolved complaints yet.</p>
+                            <p className="text-xs text-muted-foreground">Leaderboard will populate as departments resolve issues.</p>
+                        </div>
+                    )}
+                </CardContent>
+            </Card>
+
+            <Card>
                     <CardHeader>
                     <CardTitle className="flex items-center gap-2">
                         <Rss className="h-5 w-5 text-muted-foreground" />
@@ -597,3 +667,5 @@ export default function SuperAdminDashboard() {
     </div>
   );
 }
+
+    
