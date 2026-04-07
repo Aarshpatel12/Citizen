@@ -30,7 +30,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import {
     Loader2, BarChart2, Clock, Users, Tag, Calendar as CalendarIcon, CalendarClock,
     CalendarDays, CalendarRange, List, MoreHorizontal, FileWarning as FileWarningIcon, FilterX, BellRing,
-    MapPin, User, Camera, Video, ShieldAlert, Copy, ExternalLink
+    MapPin, User, Camera, Video, ShieldAlert, Copy, ExternalLink, ArrowUp, ArrowDown
 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -146,6 +146,8 @@ export default function AnalyticsPage() {
   const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined);
   const [activePreset, setActivePreset] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<string>("All");
+  const [sortConfig, setSortConfig] = useState<{ key: string; direction: 'ascending' | 'descending' }>({ key: 'createdAt', direction: 'descending' });
+
 
   // Modal State
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
@@ -208,6 +210,14 @@ export default function AnalyticsPage() {
     if (!date) return 'N/A';
     const dateObj = date instanceof Timestamp ? date.toDate() : new Date(date);
     return format(dateObj, "dd MMM, yyyy 'at' hh:mm a");
+  };
+
+  const requestSort = (key: string) => {
+    let direction: 'ascending' | 'descending' = 'ascending';
+    if (sortConfig.key === key && sortConfig.direction === 'ascending') {
+      direction = 'descending';
+    }
+    setSortConfig({ key, direction });
   };
 
   // Date Picker Preset Handler
@@ -289,9 +299,46 @@ export default function AnalyticsPage() {
   }, [dateFilteredComplaints, selectedDept]);
   
   const tableFilteredComplaints = useMemo(() => {
-    if (statusFilter === 'All') return departmentFilteredComplaints;
-    return departmentFilteredComplaints.filter(c => c.status === statusFilter);
-  }, [departmentFilteredComplaints, statusFilter]);
+    let filteredData = departmentFilteredComplaints;
+    if (statusFilter !== 'All') {
+        filteredData = departmentFilteredComplaints.filter(c => c.status === statusFilter);
+    }
+
+    if (!sortConfig.key) return filteredData;
+
+    const sortedData = [...filteredData];
+    const priorityOrder: Record<string, number> = { 'High': 3, 'Medium': 2, 'Low': 1 };
+    
+    sortedData.sort((a, b) => {
+        const key = sortConfig.key as keyof Complaint;
+        
+        let comparison = 0;
+        switch (key) {
+            case 'priority':
+                const aPriority = priorityOrder[a.priority || ''] || 0;
+                const bPriority = priorityOrder[b.priority || ''] || 0;
+                comparison = aPriority - bPriority;
+                break;
+            case 'createdAt':
+            case 'updatedAt':
+                comparison = (a[key] as Timestamp).toMillis() - (b[key] as Timestamp).toMillis();
+                break;
+            case 'deadline':
+                const dateA = a.deadline ? parseISO(a.deadline).getTime() : 0;
+                const dateB = b.deadline ? parseISO(b.deadline).getTime() : 0;
+                comparison = dateA - dateB;
+                break;
+            default: // For string comparisons like userName, status, title
+                const aVal = a[key as keyof Complaint] as string | undefined;
+                const bVal = b[key as keyof Complaint] as string | undefined;
+                comparison = String(aVal || '').localeCompare(String(bVal || ''));
+        }
+
+        return sortConfig.direction === 'ascending' ? comparison : -comparison;
+    });
+
+    return sortedData;
+  }, [departmentFilteredComplaints, statusFilter, sortConfig]);
   
 
   // Memoized list of unique departments for the selector
@@ -682,11 +729,21 @@ export default function AnalyticsPage() {
                     <TableHead>Complaint No.</TableHead>
                     <TableHead>Title</TableHead>
                     <TableHead>Department</TableHead>
-                    <TableHead>Priority</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Submitted By</TableHead>
-                    <TableHead>Submitted On</TableHead>
-                    <TableHead>Deadline</TableHead>
+                    <TableHead className="cursor-pointer hover:bg-muted" onClick={() => requestSort('priority')}>
+                        <div className="flex items-center gap-1">Priority {sortConfig.key === 'priority' ? (sortConfig.direction === 'ascending' ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />) : null}</div>
+                    </TableHead>
+                    <TableHead className="cursor-pointer hover:bg-muted" onClick={() => requestSort('status')}>
+                        <div className="flex items-center gap-1">Status {sortConfig.key === 'status' ? (sortConfig.direction === 'ascending' ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />) : null}</div>
+                    </TableHead>
+                    <TableHead className="cursor-pointer hover:bg-muted" onClick={() => requestSort('userName')}>
+                        <div className="flex items-center gap-1">Submitted By {sortConfig.key === 'userName' ? (sortConfig.direction === 'ascending' ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />) : null}</div>
+                    </TableHead>
+                    <TableHead className="cursor-pointer hover:bg-muted" onClick={() => requestSort('createdAt')}>
+                        <div className="flex items-center gap-1">Submitted On {sortConfig.key === 'createdAt' ? (sortConfig.direction === 'ascending' ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />) : null}</div>
+                    </TableHead>
+                    <TableHead className="cursor-pointer hover:bg-muted" onClick={() => requestSort('deadline')}>
+                        <div className="flex items-center gap-1">Deadline {sortConfig.key === 'deadline' ? (sortConfig.direction === 'ascending' ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />) : null}</div>
+                    </TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -883,3 +940,4 @@ export default function AnalyticsPage() {
     </>
   );
 }
+
