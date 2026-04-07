@@ -17,6 +17,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { CreateDeptAdminModal } from "@/components/shared/create-dept-admin-modal";
 import { Progress } from "@/components/ui/progress";
+import { Badge } from "@/components/ui/badge";
 
 
 // Chart components
@@ -667,5 +668,3 @@ export default function SuperAdminDashboard() {
     </div>
   );
 }
-
-    
