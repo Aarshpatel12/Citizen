@@ -13,7 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Search, Users, Shield, User, Building, MoreHorizontal, Loader2, KeyRound, UserX, UserCheck, ShieldCheck, Briefcase, Activity, BellRinging, Phone } from "lucide-react";
+import { Search, Users, Shield, User, Building, MoreHorizontal, Loader2, KeyRound, UserX, UserCheck, ShieldCheck, Briefcase, Activity, BellRing, Phone } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { CreateDeptAdminModal } from "@/components/shared/create-dept-admin-modal";
@@ -245,7 +245,7 @@ function ManageUserDialog({ user, isOpen, onOpenChange, onUpdate }: { user: User
                                     <Label>Contact Email</Label>
                                     <Input value={user.email} disabled />
                                 </div>
-                                <Button variant="outline" className="w-full" disabled><BellRinging className="mr-2"/> Notification Preferences (Soon)</Button>
+                                <Button variant="outline" className="w-full" disabled><BellRing className="mr-2"/> Notification Preferences (Soon)</Button>
                             </div>
                         </div>
 
