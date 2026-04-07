@@ -31,6 +31,7 @@ import { Separator } from "@/components/ui/separator";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 
 
 // Types & Constants
@@ -39,10 +40,15 @@ interface UserProfile {
   role: "citizen" | "dept_admin" | "dept_sub_member" | "super_admin";
   fullName: string;
   email: string;
+  mobile?: string;
   district?: string;
   assignedDepartment?: string;
   createdAt: Timestamp;
   disabled?: boolean;
+  notificationPrefs?: {
+      emailOnHighPriority: boolean;
+      smsOnHighPriority: boolean;
+  }
 }
 
 const grievanceCategories = [
@@ -56,8 +62,11 @@ function ManageUserDialog({ user, isOpen, onOpenChange, onUpdate }: { user: User
     const [isSubmitting, startTransition] = useTransition();
 
     // State for editable fields
-    const [selectedDepartment, setSelectedDepartment] = useState(user?.assignedDepartment || "");
-    const [selectedRole, setSelectedRole] = useState(user?.role);
+    const [selectedDepartment, setSelectedDepartment] = useState("");
+    const [selectedRole, setSelectedRole] = useState<UserProfile['role'] | undefined>();
+    const [mobile, setMobile] = useState("");
+    const [emailNotifications, setEmailNotifications] = useState(false);
+    const [smsNotifications, setSmsNotifications] = useState(false);
     
     // State for performance metrics
     const [pendingWorkload, setPendingWorkload] = useState<number | null>(null);
@@ -91,6 +100,9 @@ function ManageUserDialog({ user, isOpen, onOpenChange, onUpdate }: { user: User
         if (user) {
             setSelectedDepartment(user.assignedDepartment || "");
             setSelectedRole(user.role);
+            setMobile(user.mobile || "");
+            setEmailNotifications(user.notificationPrefs?.emailOnHighPriority ?? false);
+            setSmsNotifications(user.notificationPrefs?.smsOnHighPriority ?? false);
         }
     }, [user, isOpen]);
     
@@ -100,11 +112,22 @@ function ManageUserDialog({ user, isOpen, onOpenChange, onUpdate }: { user: User
             try {
                 const userRef = doc(db, "users", user.uid);
                 const updates: any = {};
-                if (selectedDepartment !== user.assignedDepartment) {
+
+                if (selectedDepartment !== (user.assignedDepartment || "")) {
                     updates.assignedDepartment = selectedDepartment;
                 }
                 if (selectedRole !== user.role) {
                     updates.role = selectedRole;
+                }
+                if (mobile !== (user.mobile || "")) {
+                    updates.mobile = mobile;
+                }
+                const currentPrefs = user.notificationPrefs || { emailOnHighPriority: false, smsOnHighPriority: false };
+                if (emailNotifications !== currentPrefs.emailOnHighPriority || smsNotifications !== currentPrefs.smsOnHighPriority) {
+                     updates.notificationPrefs = {
+                         emailOnHighPriority: emailNotifications,
+                         smsOnHighPriority: smsNotifications,
+                     };
                 }
 
                 if (Object.keys(updates).length > 0) {
@@ -246,7 +269,35 @@ function ManageUserDialog({ user, isOpen, onOpenChange, onUpdate }: { user: User
                                     <Label>Contact Email</Label>
                                     <Input value={user.email} disabled />
                                 </div>
-                                <Button variant="outline" className="w-full" disabled><BellRing className="mr-2"/> Notification Preferences (Soon)</Button>
+                                <div className="space-y-2">
+                                    <Label htmlFor="mobile">Contact Phone</Label>
+                                    <Input id="mobile" value={mobile} onChange={(e) => setMobile(e.target.value)} disabled={isSubmitting} />
+                                </div>
+                                <div className="space-y-4 pt-2">
+                                    <Label>Notification Preferences</Label>
+                                    <div className="flex items-center justify-between rounded-lg border p-3">
+                                        <div className="space-y-0.5">
+                                            <p className="font-medium text-sm">Email Alerts</p>
+                                            <p className="text-xs text-muted-foreground">Receive emails for high-priority complaints.</p>
+                                        </div>
+                                        <Switch
+                                            checked={emailNotifications}
+                                            onCheckedChange={setEmailNotifications}
+                                            disabled={isSubmitting}
+                                        />
+                                    </div>
+                                    <div className="flex items-center justify-between rounded-lg border p-3">
+                                        <div className="space-y-0.5">
+                                            <p className="font-medium text-sm">SMS Alerts</p>
+                                            <p className="text-xs text-muted-foreground">Receive texts for high-priority complaints.</p>
+                                        </div>
+                                        <Switch
+                                            checked={smsNotifications}
+                                            onCheckedChange={setSmsNotifications}
+                                            disabled={isSubmitting}
+                                        />
+                                    </div>
+                                </div>
                             </div>
                         </div>
 
@@ -464,4 +515,3 @@ export default function UserManagementPage() {
     </div>
   );
 }
-
