@@ -8,7 +8,6 @@ import { onSnapshot, collection, Timestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
 import { useToast } from "@/hooks/use-toast";
 import {
-  formatDistanceStrict,
   format,
   subDays,
   startOfToday,
@@ -367,7 +366,7 @@ export default function AnalyticsPage() {
 
     return Object.values(counts).sort((a, b) => {
         const totalA = a.Pending + a["In-Progress"] + a.Resolved + a.Rejected + a["Re-assignment Requested"];
-        const totalB = b.Pending + b["In-Progress"] + b.Resolved + b.Rejected + b["Re-assignment Requested"];
+        const totalB = b.Pending + b["In-Progress"] + b.Resolved + b["Re-assignment Requested"];
         return totalB - totalA;
     });
   }, [dateFilteredComplaints, selectedDept]);
@@ -433,13 +432,22 @@ export default function AnalyticsPage() {
 
     // Avg Resolution Time
     const resolvedComplaints = departmentFilteredComplaints.filter(c => c.status === 'Resolved' && c.createdAt && c.updatedAt);
-    let avgResolutionTime: string | number = "N/A";
+    let avgResolutionTime: string = "N/A";
     if (resolvedComplaints.length > 0) {
       const totalResolutionTime = resolvedComplaints.reduce((acc, c) => {
         const resolutionTime = c.updatedAt.toMillis() - c.createdAt.toMillis();
         return acc + resolutionTime;
       }, 0);
-      avgResolutionTime = formatDistanceStrict(0, totalResolutionTime / resolvedComplaints.length, { unit: 'day' });
+      
+      const avgTimeInMillis = totalResolutionTime / resolvedComplaints.length;
+      const avgTimeInHours = avgTimeInMillis / (1000 * 60 * 60);
+
+      if (avgTimeInHours >= 24) {
+        const avgTimeInDays = avgTimeInHours / 24;
+        avgResolutionTime = `${avgTimeInDays.toFixed(1)} Days`;
+      } else {
+        avgResolutionTime = `${avgTimeInHours.toFixed(1)} Hours`;
+      }
     }
     
     // Overdue Complaints
@@ -955,3 +963,5 @@ export default function AnalyticsPage() {
     </>
   );
 }
+
+    
