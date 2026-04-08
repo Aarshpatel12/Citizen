@@ -120,8 +120,8 @@ export default function SuperAdminPortalLayout({ children }: { children: React.R
 
 
   const handleLogout = async () => {
-    await auth.signOut();
     router.push('/');
+    await auth.signOut();
   };
 
   const getInitials = (name: string | null | undefined) => {
