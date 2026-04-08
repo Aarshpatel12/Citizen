@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { Header } from "@/components/shared/header";
+import { Footer } from "@/components/shared/footer";
 import { FileText, Building, CheckCircle2, Search } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -54,7 +55,7 @@ export default function Home() {
                   Seamlessly file grievances, track applications, and access information with real-time updates.
                 </p>
                 <div className="flex flex-col sm:flex-row gap-4 pt-4">
-                  <Button asChild size="lg" className="bg-white text-primary h-12 px-8 font-semibold shadow-lg hover:bg-gray-100 transform hover:-translate-y-1 transition-all">
+                  <Button asChild size="lg" className="bg-primary text-primary-foreground h-12 px-8 font-semibold shadow-lg hover:bg-primary/90 transform hover:-translate-y-1 transition-all">
                     <Link href="/grievance/new">
                       File a New Grievance
                     </Link>
@@ -159,6 +160,7 @@ export default function Home() {
             </div>
         </section>
       </main>
+      <Footer />
     </div>
   );
 }
