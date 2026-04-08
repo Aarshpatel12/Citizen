@@ -3,6 +3,9 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import { Header } from "@/components/shared/header";
+import { FileText, Building, CheckCircle2, Search } from "lucide-react";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 
 export default function Home() {
   const heroImage = PlaceHolderImages.find((img) => img.id === "hero-infrastructure");
@@ -72,6 +75,88 @@ export default function Home() {
               </div>
             </div>
           </div>
+        </section>
+
+        <section className="w-full py-20 lg:py-24 bg-muted/30">
+            <div className="container mx-auto px-4 md:px-6">
+                <div className="flex flex-col items-center justify-center space-y-6 text-center">
+                    <div className="space-y-2">
+                        <h2 className="text-3xl font-bold tracking-tighter sm:text-4xl">A Simple, Transparent Process</h2>
+                        <p className="max-w-[700px] text-muted-foreground md:text-xl/relaxed">
+                            Lodge your grievances in three easy steps and track them until resolution.
+                        </p>
+                    </div>
+                </div>
+
+                <div className="relative mt-16 grid grid-cols-1 gap-12 md:grid-cols-3 md:gap-8">
+                    <div className="absolute left-0 top-10 hidden w-full border-t-2 border-dashed border-gray-300 md:block" />
+                    
+                    <div className="relative z-10 flex flex-col items-center text-center">
+                        <div className="flex h-20 w-20 items-center justify-center rounded-full border-4 border-primary bg-background shadow-lg">
+                            <FileText className="h-10 w-10 text-primary" />
+                        </div>
+                        <h3 className="mt-4 text-xl font-bold">1. Submit Details</h3>
+                        <p className="mt-2 text-muted-foreground">
+                            Fill out a simple form with the details of your grievance, and attach any supporting media like photos or videos.
+                        </p>
+                    </div>
+
+                    <div className="relative z-10 flex flex-col items-center text-center">
+                        <div className="flex h-20 w-20 items-center justify-center rounded-full border-4 border-primary bg-background shadow-lg">
+                            <Building className="h-10 w-10 text-primary" />
+                        </div>
+                        <h3 className="mt-4 text-xl font-bold">2. Assign to Department</h3>
+                        <p className="mt-2 text-muted-foreground">
+                            Our AI-powered system automatically categorizes and assigns your complaint to the correct government department.
+                        </p>
+                    </div>
+
+                    <div className="relative z-10 flex flex-col items-center text-center">
+                        <div className="flex h-20 w-20 items-center justify-center rounded-full border-4 border-primary bg-background shadow-lg">
+                            <CheckCircle2 className="h-10 w-10 text-primary" />
+                        </div>
+                        <h3 className="mt-4 text-xl font-bold">3. Real-time Resolution</h3>
+                        <p className="mt-2 text-muted-foreground">
+                            Track the status of your complaint in real-time from your personal dashboard and receive updates as it is resolved.
+                        </p>
+                    </div>
+                </div>
+
+                <div className="mx-auto mt-20 max-w-4xl">
+                    <Card className="p-8 md:p-12 shadow-xl">
+                        <div className="grid grid-cols-1 items-center gap-8 md:grid-cols-2">
+                            <div className="space-y-4 text-center md:text-left">
+                                <h3 className="text-2xl font-bold">Ready to make a difference?</h3>
+                                <p className="text-muted-foreground">
+                                    Your voice matters. Submit a grievance today and help us build a better community together.
+                                </p>
+                                <Button asChild size="lg" className="h-12 px-8 font-semibold">
+                                    <Link href="/grievance/new">
+                                        File a New Complaint
+                                    </Link>
+                                </Button>
+                            </div>
+                            <div className="space-y-4">
+                                <h3 className="text-xl font-bold text-center md:text-left">Already have a complaint?</h3>
+                                <p className="text-muted-foreground text-center md:text-left">
+                                    Enter your application number to check the latest status.
+                                </p>
+                                <form className="flex space-x-2">
+                                    <Input
+                                        type="text"
+                                        placeholder="Enter Complaint ID to Track..."
+                                        className="flex-1 h-12 text-base"
+                                    />
+                                    <Button type="submit" size="icon" className="h-12 w-12 flex-shrink-0">
+                                        <Search className="h-5 w-5" />
+                                        <span className="sr-only">Track Complaint</span>
+                                    </Button>
+                                </form>
+                            </div>
+                        </div>
+                    </Card>
+                </div>
+            </div>
         </section>
       </main>
     </div>
