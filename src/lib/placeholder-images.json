@@ -1,10 +1,10 @@
 {
   "placeholderImages": [
     {
-      "id": "hero-landscape",
-      "description": "Scenic landscape for the hero section of the CivicConnect Portal.",
-      "imageUrl": "https://picsum.photos/seed/civic-hero/1200/800",
-      "imageHint": "scenic landscape"
+      "id": "hero-infrastructure",
+      "description": "Blurred background of a modern Indian infrastructure project or smart city for the CivicConnect Portal hero section.",
+      "imageUrl": "https://picsum.photos/seed/smart-city/1200/800",
+      "imageHint": "smart city india"
     }
   ]
 }
