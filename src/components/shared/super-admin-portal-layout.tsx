@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { onAuthStateChanged, User } from "firebase/auth";
+import { onAuthStateChanged, User, signOut } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase/client";
 
@@ -95,14 +95,14 @@ export default function SuperAdminPortalLayout({ children }: { children: React.R
           } else {
             setProfileStatus("error");
             toast({ variant: "destructive", title: "Profile Data Missing" });
-            auth.signOut();
+            signOut(auth);
           }
         })
         .catch((err) => {
           console.error("Firestore error:", err);
           setProfileStatus("error");
           toast({ variant: "destructive", title: "Error fetching profile" });
-          auth.signOut();
+          signOut(auth);
         });
     } else {
       router.replace("/login");
@@ -121,7 +121,7 @@ export default function SuperAdminPortalLayout({ children }: { children: React.R
 
   const handleLogout = async () => {
     router.push('/');
-    await auth.signOut();
+    await signOut(auth);
   };
 
   const getInitials = (name: string | null | undefined) => {

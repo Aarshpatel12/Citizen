@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -61,8 +62,8 @@ export function Header() {
   }, []);
 
   const handleLogout = async () => {
-    await signOut(auth);
     router.push('/');
+    await signOut(auth);
   };
 
   const getInitials = (name: string | null | undefined) => {
