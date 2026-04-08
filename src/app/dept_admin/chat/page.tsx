@@ -17,6 +17,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
 import { Loader2, Send, Users, MessageCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useToast } from "@/hooks/use-toast";
 
 interface TeamMember extends UserProfile {
   id: string;
@@ -31,6 +32,7 @@ interface Message {
 
 export default function ChatPage() {
   const { userProfile, profileStatus } = useAppPortal();
+  const { toast } = useToast();
   
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [selectedWorker, setSelectedWorker] = useState<TeamMember | null>(null);
@@ -61,12 +63,16 @@ export default function ChatPage() {
       setTeamMembers(members.sort((a, b) => a.fullName.localeCompare(b.fullName)));
       setIsLoadingMembers(false);
     }, (error) => {
-      console.error("Error fetching team members:", error);
+      toast({
+        variant: "destructive",
+        title: "Error fetching team",
+        description: "Could not fetch team members for your department.",
+      });
       setIsLoadingMembers(false);
     });
 
     return () => unsubscribe();
-  }, [userProfile, profileStatus]);
+  }, [userProfile, profileStatus, toast]);
 
   // Generate a consistent conversation ID
   const getConversationId = (uid1: string, uid2: string) => {
@@ -90,13 +96,17 @@ export default function ChatPage() {
       setMessages(fetchedMessages);
       setIsLoadingMessages(false);
     }, (error) => {
-      console.error("Error fetching messages: ", error);
+      toast({
+        variant: "destructive",
+        title: "Error fetching messages",
+        description: "Could not load the message history for this conversation.",
+      });
       setIsLoadingMessages(false);
     });
 
     return () => unsubscribe();
 
-  }, [selectedWorker, userProfile]);
+  }, [selectedWorker, userProfile, toast]);
   
   // Auto-scroll to the bottom of messages
   useEffect(() => {
@@ -270,3 +280,6 @@ export default function ChatPage() {
     </div>
   );
 }
+
+
+    
