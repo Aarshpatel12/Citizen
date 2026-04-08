@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Menu, User as UserIcon, LogOut, Globe, Accessibility, ChevronDown } from "lucide-react";
+import { Menu, User as UserIcon, LogOut, Globe, ChevronDown, Minus, Plus, CaseSensitive } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 
 export function Header() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -70,35 +71,48 @@ export function Header() {
   };
 
   return (
-    <header className="sticky top-0 z-50 w-full bg-white shadow-sm">
-      {/* Top Banner */}
+    <header className="sticky top-0 z-50 w-full bg-white/95 backdrop-blur-sm shadow-sm" role="banner">
+      {/* Top Bar */}
       <div className="bg-blue-900 text-white">
-        <div className="container flex h-8 items-center justify-between px-4 text-xs md:px-6">
-          <p>An official website of the Government of India</p>
-          <div className="flex items-center gap-4">
-             <button className="flex items-center gap-1 hover:underline">
-                <Globe className="h-3 w-3" />
-                <span>English</span>
-             </button>
-             <button className="hover:underline" aria-label="Accessibility Options">
-                <Accessibility className="h-4 w-4" />
-             </button>
+        <div className="container mx-auto flex h-10 items-center justify-between px-4 text-xs md:px-6">
+          <p className="font-medium">An official website of the Government of India</p>
+          <div className="hidden items-center gap-4 md:flex">
+            <div className="flex items-center gap-1">
+              <span className="mr-2 text-white/80">Text Size:</span>
+              <button className="h-6 w-6 rounded-full border border-white/50 text-xs flex items-center justify-center hover:bg-white/10" aria-label="Decrease text size">A-</button>
+              <button className="h-6 w-6 rounded-full border border-white/50 text-xs flex items-center justify-center hover:bg-white/10" aria-label="Default text size">A</button>
+              <button className="h-6 w-6 rounded-full border border-white/50 text-xs flex items-center justify-center hover:bg-white/10" aria-label="Increase text size">A+</button>
+            </div>
+             <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                 <button className="flex items-center gap-1 hover:bg-white/10 px-2 py-1 rounded-md">
+                    <Globe className="h-4 w-4" />
+                    <span>English</span>
+                    <ChevronDown className="h-3 w-3"/>
+                 </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem>English</DropdownMenuItem>
+                <DropdownMenuItem disabled>हिन्दी (Coming Soon)</DropdownMenuItem>
+              </DropdownMenuContent>
+             </DropdownMenu>
           </div>
         </div>
       </div>
 
-      {/* Main Header */}
-      <div className="container flex h-20 items-center justify-between px-4 md:px-6">
-        <Link href="/" className="flex items-center gap-3">
-            <LogoOfIndia className="h-12 w-12 text-blue-900" />
+      {/* Main Navbar */}
+      <div className="container mx-auto flex h-20 items-center justify-between px-4 md:px-6">
+        <Link href="/" className="flex items-center gap-3" aria-label="CivicConnect Portal Home">
+            <LogoOfIndia className="h-14 w-14 text-blue-900" />
             <div className="flex flex-col">
-              <span className="font-medium text-sm text-blue-900">सत्यमेव जयते</span>
-              <span className="font-headline text-xl font-bold text-gray-800">CivicConnect Portal</span>
+              <span className="text-sm font-semibold text-gray-800">Government of India</span>
+              <span className="font-headline text-xl font-bold text-gray-900">CivicConnect Portal</span>
+              <span className="text-xs text-gray-500">Ministry of Electronics & IT</span>
             </div>
         </Link>
 
         {/* Desktop Navigation */}
-        <div className="hidden items-center gap-4 md:flex">
+        <nav className="hidden items-center gap-4 md:flex" aria-label="Main navigation">
           {isLoading ? (
             <Skeleton className="h-10 w-32" />
           ) : user ? (
@@ -133,68 +147,83 @@ export function Header() {
             </DropdownMenu>
           ) : (
             <Button asChild>
-              <Link href="/login">Login / Register</Link>
+              <Link href="/login">
+                Login
+                <ChevronDown className="ml-1 h-4 w-4" />
+              </Link>
             </Button>
           )}
-        </div>
+        </nav>
 
-        {/* Mobile Navigation */}
+        {/* Mobile Navigation Trigger */}
         <div className="md:hidden">
             <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
               <SheetTrigger asChild>
-                <Button variant="ghost" size="icon">
+                <Button variant="ghost" size="icon" aria-label="Open mobile menu">
                   <Menu className="h-6 w-6" />
-                  <span className="sr-only">Open menu</span>
                 </Button>
               </SheetTrigger>
-              <SheetContent side="right" className="w-[300px]">
-                <div className="p-6">
-                  {isLoading ? (
-                     <div className="flex items-center gap-4">
-                        <Skeleton className="h-12 w-12 rounded-full" />
-                        <div className="space-y-2">
-                          <Skeleton className="h-4 w-[150px]" />
-                          <Skeleton className="h-4 w-[100px]" />
+              <SheetContent side="right" className="w-[300px] p-0">
+                 <nav className="flex flex-col h-full" aria-label="Mobile navigation">
+                    <div className="p-6 border-b">
+                      {isLoading ? (
+                         <div className="flex items-center gap-4">
+                            <Skeleton className="h-12 w-12 rounded-full" />
+                            <div className="space-y-2">
+                              <Skeleton className="h-4 w-[150px]" />
+                              <Skeleton className="h-4 w-[100px]" />
+                            </div>
+                          </div>
+                      ) : user ? (
+                        <div className="flex items-center gap-4">
+                             <Avatar className="h-12 w-12">
+                                <AvatarImage src={user.photoURL ?? ''} alt={user.displayName ?? ''} />
+                                <AvatarFallback>{getInitials(user.displayName)}</AvatarFallback>
+                              </Avatar>
+                               <div>
+                                   <p className="text-base font-semibold">{user.displayName}</p>
+                                   <p className="text-sm text-muted-foreground">{user.email}</p>
+                               </div>
                         </div>
-                      </div>
-                  ) : user ? (
-                    <div className="flex items-center gap-4">
-                         <Avatar className="h-12 w-12">
-                            <AvatarImage src={user.photoURL ?? ''} alt={user.displayName ?? ''} />
-                            <AvatarFallback>{getInitials(user.displayName)}</AvatarFallback>
-                          </Avatar>
-                           <div>
-                               <p className="text-base font-semibold">{user.displayName}</p>
-                               <p className="text-sm text-muted-foreground">{user.email}</p>
-                           </div>
+                      ) : (
+                        <Link href="/" className="flex items-center gap-2">
+                          <LogoOfIndia className="h-8 w-8 text-primary" />
+                          <span className="font-bold">CivicConnect</span>
+                        </Link>
+                      )}
                     </div>
-                  ) : (
-                    <Link href="/" className="flex items-center gap-2">
-                      <LogoOfIndia className="h-8 w-8 text-primary" />
-                      <span className="font-bold">CivicConnect Portal</span>
-                    </Link>
-                  )}
-                </div>
-                <div className="flex flex-col gap-4 p-6 border-t">
-                  {isLoading ? (
-                     <Skeleton className="h-10 w-full" />
-                  ) : user ? (
-                    <>
-                      {userRole && (
-                        <Button asChild variant="outline" onClick={() => setIsMobileMenuOpen(false)} size="lg">
-                          <Link href={`/${userRole}/dashboard`}>Dashboard</Link>
+                    <div className="flex flex-col gap-4 p-6">
+                      {isLoading ? (
+                         <Skeleton className="h-10 w-full" />
+                      ) : user ? (
+                        <>
+                          {userRole && (
+                            <Button asChild variant="outline" onClick={() => setIsMobileMenuOpen(false)} size="lg">
+                              <Link href={`/${userRole}/dashboard`}>Go to Dashboard</Link>
+                            </Button>
+                          )}
+                          <Button variant="destructive" onClick={() => { handleLogout(); setIsMobileMenuOpen(false); }} size="lg">
+                            Logout
+                          </Button>
+                        </>
+                      ) : (
+                        <Button asChild onClick={() => setIsMobileMenuOpen(false)} size="lg">
+                          <Link href="/login">Login / Register</Link>
                         </Button>
                       )}
-                      <Button variant="destructive" onClick={() => { handleLogout(); setIsMobileMenuOpen(false); }} size="lg">
-                        Logout
-                      </Button>
-                    </>
-                  ) : (
-                    <Button asChild onClick={() => setIsMobileMenuOpen(false)} size="lg">
-                      <Link href="/login">Login / Register</Link>
-                    </Button>
-                  )}
-                </div>
+                    </div>
+                     <div className="mt-auto p-6 border-t">
+                        <div className="flex flex-col gap-4">
+                           <button className="flex items-center gap-2 text-sm text-muted-foreground"><Globe className="h-4 w-4"/> English</button>
+                           <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                             <span>Text Size:</span>
+                              <button className="h-6 w-6 rounded-full border text-xs flex items-center justify-center" aria-label="Decrease text size">A-</button>
+                              <button className="h-6 w-6 rounded-full border text-xs flex items-center justify-center" aria-label="Default text size">A</button>
+                              <button className="h-6 w-6 rounded-full border text-xs flex items-center justify-center" aria-label="Increase text size">A+</button>
+                           </div>
+                        </div>
+                     </div>
+                 </nav>
               </SheetContent>
             </Sheet>
         </div>
