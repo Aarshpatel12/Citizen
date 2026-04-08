@@ -1,16 +1,12 @@
-
 "use client";
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Menu, User as UserIcon, LogOut } from "lucide-react";
+import { Menu, User as UserIcon, LogOut, Globe, Accessibility, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
   SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { LogoOfIndia } from "@/components/icons/logo-of-india";
@@ -29,7 +25,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 
-export function Header({ children }: { children?: React.ReactNode }) {
+export function Header() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [userRole, setUserRole] = useState<string | null>(null);
@@ -67,29 +63,83 @@ export function Header({ children }: { children?: React.ReactNode }) {
     await signOut(auth);
     router.push('/');
   };
-  
+
   const getInitials = (name: string | null | undefined) => {
     if (!name) return 'U';
     return name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
   };
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+    <header className="sticky top-0 z-50 w-full bg-white shadow-sm">
+      {/* Top Banner */}
+      <div className="bg-blue-900 text-white">
+        <div className="container flex h-8 items-center justify-between px-4 text-xs md:px-6">
+          <p>An official website of the Government of India</p>
+          <div className="flex items-center gap-4">
+             <button className="flex items-center gap-1 hover:underline">
+                <Globe className="h-3 w-3" />
+                <span>English</span>
+             </button>
+             <button className="hover:underline" aria-label="Accessibility Options">
+                <Accessibility className="h-4 w-4" />
+             </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Header */}
       <div className="container flex h-20 items-center justify-between px-4 md:px-6">
-        <div className="flex items-center gap-4">
-          {children}
-          <Link href="/" className="flex items-center gap-3" onClick={() => setIsMobileMenuOpen(false)}>
-            <LogoOfIndia className="h-10 w-10 text-primary" />
+        <Link href="/" className="flex items-center gap-3">
+            <LogoOfIndia className="h-12 w-12 text-blue-900" />
             <div className="flex flex-col">
-              <span className="font-headline text-xl font-bold leading-tight">CivicConnect Portal</span>
-              <span className="text-sm text-muted-foreground">Ministry of Public Grievances</span>
+              <span className="font-medium text-sm text-blue-900">सत्यमेव जयते</span>
+              <span className="font-headline text-xl font-bold text-gray-800">CivicConnect Portal</span>
             </div>
-          </Link>
+        </Link>
+
+        {/* Desktop Navigation */}
+        <div className="hidden items-center gap-4 md:flex">
+          {isLoading ? (
+            <Skeleton className="h-10 w-32" />
+          ) : user ? (
+             <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" className="flex items-center gap-3 h-auto py-2 px-3">
+                  <Avatar className="h-9 w-9">
+                    <AvatarImage src={user.photoURL ?? ''} alt={user.displayName ?? ''} />
+                    <AvatarFallback>{getInitials(user.displayName)}</AvatarFallback>
+                  </Avatar>
+                   <div className="text-left">
+                       <p className="text-sm font-medium">{user.displayName}</p>
+                       <p className="text-xs text-muted-foreground">{userRole ? userRole.replace('_', ' ').split(' ').map(w => w[0].toUpperCase() + w.substring(1)).join(' ') : 'User'}</p>
+                   </div>
+                   <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56 mt-2">
+                <DropdownMenuLabel>My Account</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {userRole && (
+                  <DropdownMenuItem asChild>
+                    <Link href={`/${userRole}/dashboard`} className="cursor-pointer"><UserIcon className="mr-2 h-4 w-4" />Dashboard</Link>
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={handleLogout} className="text-destructive focus:text-destructive cursor-pointer">
+                  <LogOut className="mr-2 h-4 w-4" />
+                  <span>Logout</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            <Button asChild>
+              <Link href="/login">Login / Register</Link>
+            </Button>
+          )}
         </div>
 
         {/* Mobile Navigation */}
         <div className="md:hidden">
-          {!children && (
             <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
               <SheetTrigger asChild>
                 <Button variant="ghost" size="icon">
@@ -97,17 +147,35 @@ export function Header({ children }: { children?: React.ReactNode }) {
                   <span className="sr-only">Open menu</span>
                 </Button>
               </SheetTrigger>
-              <SheetContent side="right" className="w-[300px] p-0">
-                <SheetHeader className="border-b p-4">
-                  <SheetTitle asChild>
-                    <Link href="/" className="flex items-center gap-2" onClick={() => setIsMobileMenuOpen(false)}>
-                      <LogoOfIndia className="h-6 w-6 text-primary" />
+              <SheetContent side="right" className="w-[300px]">
+                <div className="p-6">
+                  {isLoading ? (
+                     <div className="flex items-center gap-4">
+                        <Skeleton className="h-12 w-12 rounded-full" />
+                        <div className="space-y-2">
+                          <Skeleton className="h-4 w-[150px]" />
+                          <Skeleton className="h-4 w-[100px]" />
+                        </div>
+                      </div>
+                  ) : user ? (
+                    <div className="flex items-center gap-4">
+                         <Avatar className="h-12 w-12">
+                            <AvatarImage src={user.photoURL ?? ''} alt={user.displayName ?? ''} />
+                            <AvatarFallback>{getInitials(user.displayName)}</AvatarFallback>
+                          </Avatar>
+                           <div>
+                               <p className="text-base font-semibold">{user.displayName}</p>
+                               <p className="text-sm text-muted-foreground">{user.email}</p>
+                           </div>
+                    </div>
+                  ) : (
+                    <Link href="/" className="flex items-center gap-2">
+                      <LogoOfIndia className="h-8 w-8 text-primary" />
                       <span className="font-bold">CivicConnect Portal</span>
                     </Link>
-                  </SheetTitle>
-                  <SheetDescription className="sr-only">Main menu</SheetDescription>
-                </SheetHeader>
-                <div className="flex flex-col gap-4 p-6">
+                  )}
+                </div>
+                <div className="flex flex-col gap-4 p-6 border-t">
                   {isLoading ? (
                      <Skeleton className="h-10 w-full" />
                   ) : user ? (
@@ -122,55 +190,13 @@ export function Header({ children }: { children?: React.ReactNode }) {
                       </Button>
                     </>
                   ) : (
-                    <Button asChild variant="default" onClick={() => setIsMobileMenuOpen(false)} size="lg">
+                    <Button asChild onClick={() => setIsMobileMenuOpen(false)} size="lg">
                       <Link href="/login">Login / Register</Link>
                     </Button>
                   )}
                 </div>
               </SheetContent>
             </Sheet>
-          )}
-        </div>
-
-        {/* Desktop Navigation */}
-        <div className="hidden items-center gap-4 md:flex">
-          {isLoading ? (
-            <Skeleton className="h-10 w-24" />
-          ) : user ? (
-             <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="secondary" size="icon" className="rounded-full">
-                  <Avatar>
-                    <AvatarImage src={user.photoURL ?? ''} alt={user.displayName ?? ''} />
-                    <AvatarFallback>{getInitials(user.displayName)}</AvatarFallback>
-                  </Avatar>
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuLabel>
-                  <div className="flex flex-col space-y-1">
-                    <p className="text-sm font-medium leading-none">{user.displayName}</p>
-                    <p className="text-xs leading-none text-muted-foreground">{user.email}</p>
-                  </div>
-                </DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                {userRole && (
-                  <DropdownMenuItem asChild>
-                    <Link href={`/${userRole}/dashboard`}><UserIcon className="mr-2 h-4 w-4" />Dashboard</Link>
-                  </DropdownMenuItem>
-                )}
-                {userRole && <DropdownMenuSeparator />}
-                <DropdownMenuItem onClick={handleLogout}>
-                  <LogOut className="mr-2 h-4 w-4" />
-                  <span>Logout</span>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ) : (
-            <Button asChild size="lg">
-              <Link href="/login">Login / Register</Link>
-            </Button>
-          )}
         </div>
       </div>
     </header>
