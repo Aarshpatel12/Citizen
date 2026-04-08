@@ -133,7 +133,7 @@ export default function CitizenPortalLayout({ children }: { children: React.Reac
 
   const handleLogout = async () => {
     await auth.signOut();
-    router.push('/login');
+    router.push('/');
   };
 
   const getInitials = (name: string | null | undefined) => {
