@@ -36,9 +36,6 @@ interface UserProfile {
 }
 
 const departmentChartConfig = {
-  complaints: {
-    label: "Complaints",
-  },
   Water: { label: "Water", color: "hsl(var(--chart-1))" },
   Electricity: { label: "Electricity", color: "hsl(var(--chart-2))" },
   Roads: { label: "Roads", color: "hsl(var(--chart-3))" },
@@ -53,9 +50,6 @@ const departmentChartConfig = {
 
 
 const statusChartConfig = {
-  complaints: {
-    label: "Complaints",
-  },
   Resolved: {
     label: "Resolved",
     color: "hsl(var(--chart-4))",
@@ -225,9 +219,9 @@ export default function CitizenDashboardPage() {
     }
 
     // Helper function to safely convert potential timestamp formats
-    const safeToDate = (field: any) => {
+    const safeToDate = (field: Timestamp | Date | string | null | undefined) => {
       if (!field) return null;
-      if (typeof field.toDate === 'function') return field.toDate();
+      if (field instanceof Timestamp) return field.toDate();
       // Handle cases where it might already be a Date object or a string
       const date = new Date(field);
       return isNaN(date.getTime()) ? null : date;
@@ -318,7 +312,7 @@ export default function CitizenDashboardPage() {
     return Object.entries(complaintsByDept).map(([name, count]) => ({
       name,
       complaints: count,
-      fill: departmentChartConfig[name as keyof typeof departmentChartConfig]?.color || 'hsl(var(--muted))',
+      fill: (departmentChartConfig[name as keyof typeof departmentChartConfig] as { color: string })?.color || 'hsl(var(--muted))',
     }));
   }, [complaints]);
 
