@@ -61,6 +61,15 @@ interface ComplaintAlert {
     createdAt: Timestamp;
 }
 
+interface Reminder {
+    id: string;
+    complaintId: string;
+    complaintNumber: string;
+    complaintTitle: string;
+    createdAt: Timestamp;
+    read: boolean;
+}
+
 
 export default function DepartmentPortalLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -71,8 +80,10 @@ export default function DepartmentPortalLayout({ children }: { children: React.R
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [profileStatus, setProfileStatus] = useState<"loading" | "loaded" | "error" | "role-mismatch">("loading");
-  const [notifications, setNotifications] = useState<ComplaintAlert[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
+  
+  const [urgentNotifications, setUrgentNotifications] = useState<ComplaintAlert[]>([]);
+  const [reminders, setReminders] = useState<Reminder[]>([]);
+  const [pendingCount, setPendingCount] = useState(0);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
@@ -119,6 +130,8 @@ export default function DepartmentPortalLayout({ children }: { children: React.R
   useEffect(() => {
     if (!userProfile?.assignedDepartment) return;
 
+    let isInitialReminderLoad = true;
+
     // --- Listener for unread count (new pending complaints) ---
     const unreadQuery = query(
       collection(db, "complaints"),
@@ -126,7 +139,7 @@ export default function DepartmentPortalLayout({ children }: { children: React.R
       where("status", "==", "Pending")
     );
     const unreadUnsubscribe = onSnapshot(unreadQuery, (snapshot) => {
-      setUnreadCount(snapshot.size);
+      setPendingCount(snapshot.size);
     });
 
     // --- Listener for recent urgent alerts (High priority, pending) ---
@@ -140,26 +153,33 @@ export default function DepartmentPortalLayout({ children }: { children: React.R
     );
     const urgentUnsubscribe = onSnapshot(urgentQuery, (snapshot) => {
       const urgentComplaints = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }) as ComplaintAlert);
-      setNotifications(urgentComplaints);
+      setUrgentNotifications(urgentComplaints);
     });
     
     // --- Listener for reminders from super admin ---
     const reminderQuery = query(
         collection(db, "notifications"),
         where("department", "==", userProfile.assignedDepartment),
-        where("read", "==", false)
+        where("read", "==", false),
+        orderBy("createdAt", "desc")
     );
 
     const reminderUnsubscribe = onSnapshot(reminderQuery, (snapshot) => {
-        snapshot.docChanges().forEach(async (change) => {
+        const newReminders = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data()}) as Reminder);
+        setReminders(newReminders);
+
+        if (isInitialReminderLoad) {
+            isInitialReminderLoad = false;
+            return;
+        }
+
+        snapshot.docChanges().forEach((change) => {
             if (change.type === "added") {
                 const notification = change.doc.data();
                 toast({
                     title: "Reminder from Super Admin",
                     description: `Please review complaint #${notification.complaintNumber}.`,
                 });
-                // Mark as read immediately to prevent re-notifying
-                await updateDoc(doc(db, "notifications", change.doc.id), { read: true });
             }
         });
     });
@@ -171,6 +191,16 @@ export default function DepartmentPortalLayout({ children }: { children: React.R
       reminderUnsubscribe();
     };
   }, [userProfile, toast]);
+
+  const handleMarkReminderAsRead = async (id: string) => {
+    try {
+        await updateDoc(doc(db, "notifications", id), { read: true });
+    } catch (error) {
+        console.error("Failed to mark reminder as read:", error);
+    }
+  };
+
+  const totalUnreadCount = pendingCount + reminders.length;
 
   const getPageTitle = () => {
     if (pathname === "/dept_admin/dashboard") return `${userProfile?.assignedDepartment || ''} Dept. Dashboard`;
@@ -266,9 +296,9 @@ export default function DepartmentPortalLayout({ children }: { children: React.R
                         <PopoverTrigger asChild>
                             <Button variant="ghost" size="icon" className="relative rounded-full text-white hover:bg-white/20">
                                 <Bell className="h-5 w-5" />
-                                {unreadCount > 0 && (
+                                {totalUnreadCount > 0 && (
                                     <span className="absolute top-1.5 right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-xs font-bold ring-2 ring-teal-600">
-                                        {unreadCount}
+                                        {totalUnreadCount}
                                     </span>
                                 )}
                             </Button>
@@ -276,11 +306,24 @@ export default function DepartmentPortalLayout({ children }: { children: React.R
                         <PopoverContent align="end" className="w-80">
                             <div className="p-2">
                                 <h4 className="font-medium text-sm">Notifications</h4>
-                                <p className="text-sm text-muted-foreground">Recent high-priority alerts.</p>
+                                <p className="text-sm text-muted-foreground">Recent alerts and reminders.</p>
                             </div>
                             <div className="mt-2 space-y-1">
-                                {notifications.length > 0 ? (
-                                    notifications.map(notif => (
+                                {reminders.length === 0 && urgentNotifications.length === 0 ? (
+                                     <p className="text-center text-sm text-muted-foreground p-4">No new urgent alerts or reminders.</p>
+                                ) : (
+                                  <>
+                                    {reminders.map(reminder => (
+                                      <Link key={reminder.id} href={`/dept_admin/complaints/view/${reminder.complaintId}`} className="block p-2 rounded-md hover:bg-muted -mx-1" onClick={() => handleMarkReminderAsRead(reminder.id)}>
+                                        <p className="font-semibold text-xs text-blue-600 flex items-center gap-1.5">
+                                          <Bell className="h-3 w-3" />
+                                          Reminder from Super Admin
+                                        </p>
+                                        <p className="text-sm truncate mt-1">{reminder.complaintTitle}</p>
+                                        <p className="text-xs text-muted-foreground mt-0.5">{formatDistanceToNow(reminder.createdAt.toDate(), { addSuffix: true })}</p>
+                                      </Link>
+                                    ))}
+                                    {urgentNotifications.map(notif => (
                                         <Link key={notif.id} href={`/dept_admin/complaints/view/${notif.id}`} className="block p-2 rounded-md hover:bg-muted -mx-1">
                                             <p className="font-semibold text-xs text-destructive flex items-center gap-1.5">
                                                 <span className="relative flex h-2 w-2">
@@ -292,9 +335,8 @@ export default function DepartmentPortalLayout({ children }: { children: React.R
                                             <p className="text-sm truncate mt-1">{notif.title}</p>
                                             <p className="text-xs text-muted-foreground mt-0.5">{notif.createdAt ? formatDistanceToNow(notif.createdAt.toDate(), { addSuffix: true }) : ''}</p>
                                         </Link>
-                                    ))
-                                ) : (
-                                    <p className="text-center text-sm text-muted-foreground p-4">No new urgent alerts.</p>
+                                    ))}
+                                  </>
                                 )}
                             </div>
                         </PopoverContent>
