@@ -7,6 +7,7 @@ import { onAuthStateChanged, User } from "firebase/auth";
 import { doc, getDoc, collection, query, where, onSnapshot, Timestamp } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase/client";
 import { format } from "date-fns";
+import type { Complaint } from "@/lib/types";
 
 
 // UI Components
@@ -32,18 +33,6 @@ interface UserProfile {
   email: string;
   district: string;
   role: string;
-}
-
-interface Complaint {
-  id: string;
-  applicationNumber: string;
-  title: string;
-  category: string;
-  status: "Pending" | "In-Progress" | "Resolved" | "Rejected";
-  createdAt: Timestamp;
-  updatedAt: Timestamp;
-  priority?: "High" | "Medium" | "Low";
-  deadline?: string;
 }
 
 const departmentChartConfig = {
@@ -82,6 +71,14 @@ const statusChartConfig = {
   Rejected: {
     label: "Rejected",
     color: "hsl(var(--destructive))",
+  },
+  Appealed: {
+    label: "Appealed",
+    color: "hsl(var(--chart-3))",
+  },
+  "Re-assignment Requested": {
+    label: "Re-assignment",
+    color: "hsl(var(--chart-1))",
   },
 } satisfies ChartConfig;
 
@@ -354,5 +351,3 @@ export default function CitizenDashboardPage() {
     </div>
   );
 }
-
-    

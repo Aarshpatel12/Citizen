@@ -61,6 +61,7 @@ const statusStyles: Record<Complaint["status"], string> = {
     Resolved: "bg-green-100 text-green-800 border-green-200",
     Rejected: "bg-red-100 text-red-800 border-red-200",
     "Re-assignment Requested": "bg-purple-100 text-purple-800 border-purple-200",
+    Appealed: "bg-orange-100 text-orange-800 border-orange-200",
 };
 
 const grievanceCategories = [
@@ -254,7 +255,7 @@ export default function DepartmentDashboard() {
   const handleUpdateStatusClick = (complaint: Complaint) => {
     setSelectedComplaint(complaint);
     setNewStatus(complaint.status);
-    setDepartmentRemarks(complaint.departmentRemarks || '');
+    setDepartmentRemarks(complaint.departmentRemarks || complaint.rejectionReason || '');
     setResolutionSummary('');
     setResolutionPhoto(null);
     setIsUpdateModalOpen(true);
@@ -307,13 +308,18 @@ export default function DepartmentDashboard() {
 
         const dataToUpdate: any = {
             status: newStatus,
-            departmentRemarks: departmentRemarks,
             updatedAt: serverTimestamp(),
         };
         
         if (newStatus === 'Resolved') {
             dataToUpdate.resolutionSummary = resolutionSummary || null;
             dataToUpdate.resolutionPhotoURL = photoURL;
+            dataToUpdate.departmentRemarks = departmentRemarks || null;
+        } else if (newStatus === 'Rejected') {
+            dataToUpdate.rejectionReason = departmentRemarks || "No reason provided.";
+            dataToUpdate.departmentRemarks = null; // Clear general remarks
+        } else {
+            dataToUpdate.departmentRemarks = departmentRemarks || null;
         }
 
         await updateDoc(complaintRef, dataToUpdate);
@@ -733,8 +739,8 @@ export default function DepartmentDashboard() {
                         </Select>
                     </div>
                     <div className="grid grid-cols-4 items-start gap-4">
-                        <Label htmlFor="remarks" className="text-right pt-2">Remarks</Label>
-                        <Textarea id="remarks" value={departmentRemarks} onChange={(e) => setDepartmentRemarks(e.target.value)} className="col-span-3" placeholder="Add optional remarks for the citizen..."/>
+                        <Label htmlFor="remarks" className="text-right pt-2">{newStatus === 'Rejected' ? 'Rejection Reason' : 'Remarks'}</Label>
+                        <Textarea id="remarks" value={departmentRemarks} onChange={(e) => setDepartmentRemarks(e.target.value)} className="col-span-3" placeholder={newStatus === 'Rejected' ? 'Provide a clear reason for rejection...' : 'Add optional remarks for the citizen...'}/>
                     </div>
 
                     {newStatus === 'Resolved' && (

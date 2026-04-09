@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect } from "react";
@@ -7,38 +8,17 @@ import { onAuthStateChanged, User } from "firebase/auth";
 import { doc, getDoc, Timestamp } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase/client";
 import { format } from "date-fns";
+import type { Complaint } from "@/lib/types";
 
 // UI Components
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Loader2, ArrowLeft, Ban, ShieldAlert, BadgeInfo, FileText, CalendarDays, Tags, MapPin, Camera, Video, AlertTriangle, MessageSquare, Shuffle, CheckCircle2 } from "lucide-react";
+import { Loader2, ArrowLeft, Ban, ShieldAlert, BadgeInfo, FileText, CalendarDays, Tags, MapPin, Camera, Video, AlertTriangle, MessageSquare, Shuffle, CheckCircle2, ShieldQuestion } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-
-interface Complaint {
-    id: string;
-    applicationNumber: string;
-    title: string;
-    description: string;
-    category: string;
-    status: "Pending" | "In-Progress" | "Resolved" | "Rejected" | "Re-assignment Requested";
-    location: string;
-    userId: string;
-    createdAt: Timestamp;
-    updatedAt: Timestamp;
-    priority: "High" | "Medium" | "Low";
-    severity: "Critical" | "High" | "Medium" | "Low";
-    deadline: string;
-    tags: string[];
-    photoURL?: string;
-    videoURL?: string;
-    departmentRemarks?: string;
-    resolutionSummary?: string;
-    resolutionPhotoURL?: string;
-}
 
 const statusStyles: Record<Complaint["status"], string> = {
   Pending: "bg-amber-500 text-amber-950",
@@ -46,6 +26,7 @@ const statusStyles: Record<Complaint["status"], string> = {
   Resolved: "bg-green-600 text-white",
   Rejected: "bg-rose-600 text-white",
   "Re-assignment Requested": "bg-purple-500 text-white",
+  Appealed: "bg-orange-500 text-white",
 };
 
 const priorityStyles: Record<Complaint["priority"], string> = {
@@ -205,6 +186,29 @@ export default function ViewGrievancePage() {
             </CardHeader>
             <CardContent className="space-y-6">
                 <Separator />
+                
+                {complaint.status === 'Rejected' && (
+                  <Alert variant="destructive">
+                      <XCircle className="h-4 w-4" />
+                      <AlertTitle>Complaint Rejected</AlertTitle>
+                      <AlertDescription>
+                          Reason: {complaint.rejectionReason || "No reason provided."}
+                      </AlertDescription>
+                  </Alert>
+                )}
+                
+                {complaint.status === 'Appealed' && (
+                  <Alert className="bg-orange-50 border-orange-200">
+                      <ShieldQuestion className="h-4 w-4 text-orange-700" />
+                      <AlertTitle className="text-orange-800">Appeal Submitted</AlertTitle>
+                      <AlertDescription className="text-orange-700">
+                          This complaint has been appealed and is under review by a Super Admin.
+                          <blockquote className="mt-2 text-xs italic border-l-2 pl-2 border-orange-300">
+                              Your reason: "{complaint.appealReason}"
+                          </blockquote>
+                      </AlertDescription>
+                  </Alert>
+                )}
 
                 {complaint.status === 'Re-assignment Requested' && (
                     <Alert variant="default" className="bg-purple-50 border-purple-200 text-purple-800">

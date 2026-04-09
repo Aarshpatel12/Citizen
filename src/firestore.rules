@@ -23,6 +23,19 @@ service cloud.firestore {
     let userDoc = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     return request.auth != null && isNotDisabled() && (userDoc.role == 'dept_admin' || userDoc.role == 'dept_sub_member') && userDoc.assignedDepartment == department;
   }
+  
+  // Helper function to allow a citizen to appeal a rejected complaint.
+  function canCitizenAppeal() {
+    return request.auth != null && 
+           isNotDisabled() && 
+           resource.data.userId == request.auth.uid && 
+           resource.data.status == 'Rejected' &&
+           request.resource.data.status == 'Appealed' &&
+           request.resource.data.isAppealed == true &&
+           request.resource.data.appealReason != null &&
+           // Use diff to ensure only appeal-related fields are changed
+           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'isAppealed', 'appealReason', 'appealDate', 'updatedAt']);
+  }
 
   match /databases/{database}/documents {
     match /users/{userId} {
@@ -74,7 +87,8 @@ service cloud.firestore {
       
       // An active user can update their own complaint only if its status is 'Pending'.
       // A Dept Staff can update a complaint based on defined rules.
-      allow update: if (request.auth != null && isNotDisabled() && resource.data.userId == request.auth.uid && resource.data.status == 'Pending') || canDeptStaffUpdate();
+      // A citizen can appeal a rejected complaint.
+      allow update: if (request.auth != null && isNotDisabled() && resource.data.userId == request.auth.uid && resource.data.status == 'Pending') || canDeptStaffUpdate() || canCitizenAppeal();
       
       // An active user can withdraw (delete) their own complaint only if its status is 'Pending'. Dept admin cannot delete.
       allow delete: if request.auth != null && isNotDisabled() && resource.data.userId == request.auth.uid && resource.data.status == 'Pending';

@@ -8,7 +8,7 @@ export interface Complaint {
   title: string;
   userName: string;
   category: string;
-  status: "Pending" | "In-Progress" | "Resolved" | "Rejected" | "Re-assignment Requested";
+  status: "Pending" | "In-Progress" | "Resolved" | "Rejected" | "Re-assignment Requested" | "Appealed";
   createdAt: Timestamp;
   updatedAt: Timestamp;
   priority?: "High" | "Medium" | "Low";
@@ -23,6 +23,10 @@ export interface Complaint {
   reassignmentRemarks?: string;
   coordinates?: { lat: number; lng: number; };
   tags?: string[];
+  rejectionReason?: string;
+  isAppealed?: boolean;
+  appealReason?: string;
+  appealDate?: Timestamp;
 }
 
     

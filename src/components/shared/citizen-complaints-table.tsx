@@ -1,13 +1,15 @@
 
 "use client";
 
-import React, { useEffect, useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo, useTransition } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { onAuthStateChanged, User } from "firebase/auth";
-import { collection, query, where, onSnapshot, Timestamp, doc, deleteDoc } from "firebase/firestore";
+import { collection, query, where, onSnapshot, Timestamp, doc, deleteDoc, updateDoc, serverTimestamp } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase/client";
 import { format, parseISO } from "date-fns";
 import { cn } from "@/lib/utils";
+import type { Complaint } from "@/lib/types";
 
 // UI Components
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -15,6 +17,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -35,47 +39,23 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 
 
 // Icons
 import { 
-  MoreHorizontal, 
-  Search, 
-  ListFilter, 
-  AlertTriangle, 
-  FileText, 
-  Trash2, 
-  Edit,
-  Clock,
-  Loader2,
-  CheckCircle2,
-  XCircle,
-  Inbox,
-  Droplet,
-  Zap,
-  Milestone,
-  HeartPulse,
-  Book,
-  Bus,
-  Landmark,
-  Construction,
-  Grip,
-  FileQuestion,
-  ShieldAlert,
+  MoreHorizontal, Search, ListFilter, AlertTriangle, FileText, Trash2, Edit, Clock,
+  Loader2, CheckCircle2, XCircle, Inbox, Droplet, Zap, Milestone, HeartPulse, Book,
+  Bus, Landmark, Construction, Grip, FileQuestion, ShieldAlert, ShieldQuestion, Send
 } from "lucide-react";
-
-interface Complaint {
-  id: string;
-  applicationNumber: string;
-  title: string;
-  category: string;
-  status: "Pending" | "In-Progress" | "Resolved" | "Rejected" | "Re-assignment Requested";
-  createdAt: Timestamp;
-  updatedAt: Timestamp;
-  priority?: "High" | "Medium" | "Low";
-  deadline?: string;
-}
 
 // Define Escalated as a possible display status
 type DisplayStatus = Complaint['status'] | 'Escalated';
@@ -101,7 +81,10 @@ const statusStyles: Record<DisplayStatus, { badge: string; icon: React.ReactNode
     badge: "bg-purple-100 text-purple-800 border-purple-200",
     icon: <FileQuestion className="h-3.5 w-3.5" />,
   },
-  // Add the new Escalated status style
+  Appealed: {
+    badge: "bg-orange-100 text-orange-800 border-orange-200",
+    icon: <ShieldQuestion className="h-3.5 w-3.5" />,
+  },
   Escalated: {
     badge: "bg-destructive/10 text-destructive border-destructive/20 font-bold",
     icon: <ShieldAlert className="h-3.5 w-3.5" />,
@@ -129,10 +112,17 @@ export function CitizenComplaintsTable() {
   const [statusFilter, setStatusFilter] = useState<string>("All");
   const [user, setUser] = useState<User | null>(null);
 
-  const [showWithdrawAlert, setShowWithdrawAlert] = useState(false);
-  const [complaintToWithdraw, setComplaintToWithdraw] = useState<Complaint | null>(null);
+  const [complaintForAction, setComplaintForAction] = useState<Complaint | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isAppealing, startAppealing] = useTransition();
+  const [appealReason, setAppealReason] = useState("");
+  
+  const [showWithdrawAlert, setShowWithdrawAlert] = useState(false);
+  const [showRejectionDialog, setShowRejectionDialog] = useState(false);
+  const [showAppealDialog, setShowAppealDialog] = useState(false);
+
   const { toast } = useToast();
+  const router = useRouter();
 
   useEffect(() => {
     const unsubscribeAuth = onAuthStateChanged(auth, (currentUser) => {
@@ -149,7 +139,6 @@ export function CitizenComplaintsTable() {
 
     setIsLoading(true);
     const complaintsRef = collection(db, "complaints");
-    // Query without server-side ordering to avoid needing a composite index
     const q = query(complaintsRef, where("userId", "==", user.uid));
 
     const unsubscribeSnap = onSnapshot(q, (snapshot) => {
@@ -158,7 +147,6 @@ export function CitizenComplaintsTable() {
         ...doc.data(),
       } as Complaint));
 
-      // Sort complaints on the client-side by creation date (newest first)
       userComplaints.sort((a, b) => {
         if (a.createdAt && b.createdAt) {
           return b.createdAt.toMillis() - a.createdAt.toMillis();
@@ -177,14 +165,14 @@ export function CitizenComplaintsTable() {
   }, [user]);
 
   const handleWithdrawConfirm = async () => {
-    if (!complaintToWithdraw) return;
+    if (!complaintForAction) return;
 
     setIsDeleting(true);
     try {
-        await deleteDoc(doc(db, "complaints", complaintToWithdraw.id));
+        await deleteDoc(doc(db, "complaints", complaintForAction.id));
         toast({
             title: "Complaint Withdrawn",
-            description: `Complaint #${complaintToWithdraw.applicationNumber} has been successfully withdrawn.`,
+            description: `Complaint #${complaintForAction.applicationNumber} has been successfully withdrawn.`,
         });
     } catch (error) {
         console.error("Error withdrawing complaint:", error);
@@ -196,8 +184,54 @@ export function CitizenComplaintsTable() {
     } finally {
         setIsDeleting(false);
         setShowWithdrawAlert(false);
-        setComplaintToWithdraw(null);
+        setComplaintForAction(null);
     }
+  };
+
+  const handleRefile = (complaint: Complaint) => {
+    const dataToSave = {
+        title: `Re: ${complaint.title}`,
+        description: complaint.description,
+        category: complaint.category,
+        location: complaint.location,
+    };
+    localStorage.setItem('newGrievanceFormData', JSON.stringify(dataToSave));
+    setShowRejectionDialog(false);
+    router.push('/grievance/new');
+  };
+
+  const handleAppealSubmit = async () => {
+    if (!complaintForAction || !appealReason.trim()) {
+        toast({
+            variant: "destructive",
+            title: "Reason Required",
+            description: "Please provide a reason for your appeal.",
+        });
+        return;
+    }
+
+    startAppealing(async () => {
+        try {
+            await updateDoc(doc(db, "complaints", complaintForAction.id), {
+                status: 'Appealed',
+                isAppealed: true,
+                appealReason: appealReason,
+                appealDate: serverTimestamp(),
+                updatedAt: serverTimestamp(),
+            });
+            toast({
+                title: "Appeal Submitted",
+                description: "Your appeal has been sent to the Super Admin for review.",
+            });
+            setShowAppealDialog(false);
+            setShowRejectionDialog(false);
+            setAppealReason('');
+            setComplaintForAction(null);
+        } catch (error) {
+            console.error("Error submitting appeal:", error);
+            toast({ variant: "destructive", title: "Appeal Failed", description: "Could not submit your appeal. Please try again." });
+        }
+    });
   };
 
   const filteredComplaints = useMemo(() => {
@@ -278,49 +312,16 @@ export function CitizenComplaintsTable() {
                   <DropdownMenuContent align="end">
                     <DropdownMenuLabel>Filter by Status</DropdownMenuLabel>
                     <DropdownMenuSeparator />
-                    <DropdownMenuCheckboxItem
-                      checked={statusFilter === "All"}
-                      onCheckedChange={() => setStatusFilter("All")}
-                    >
-                      All
-                    </DropdownMenuCheckboxItem>
-                     <DropdownMenuCheckboxItem
-                      checked={statusFilter === "Escalated"}
-                      onCheckedChange={() => setStatusFilter("Escalated")}
-                      className="text-destructive focus:text-destructive"
-                    >
-                      Escalated
-                    </DropdownMenuCheckboxItem>
-                    <DropdownMenuCheckboxItem
-                      checked={statusFilter === "Pending"}
-                      onCheckedChange={() => setStatusFilter("Pending")}
-                    >
-                      Pending
-                    </DropdownMenuCheckboxItem>
-                    <DropdownMenuCheckboxItem
-                      checked={statusFilter === "In-Progress"}
-                      onCheckedChange={() => setStatusFilter("In-Progress")}
-                    >
-                      In-Progress
-                    </DropdownMenuCheckboxItem>
-                    <DropdownMenuCheckboxItem
-                      checked={statusFilter === "Resolved"}
-                      onCheckedChange={() => setStatusFilter("Resolved")}
-                    >
-                      Resolved
-                    </DropdownMenuCheckboxItem>
-                    <DropdownMenuCheckboxItem
-                      checked={statusFilter === "Rejected"}
-                      onCheckedChange={() => setStatusFilter("Rejected")}
-                    >
-                      Rejected
-                    </DropdownMenuCheckboxItem>
-                     <DropdownMenuCheckboxItem
-                      checked={statusFilter === "Re-assignment Requested"}
-                      onCheckedChange={() => setStatusFilter("Re-assignment Requested")}
-                    >
-                      Re-assignment
-                    </DropdownMenuCheckboxItem>
+                    {Object.keys(statusStyles).map(status => (
+                        <DropdownMenuCheckboxItem
+                            key={status}
+                            checked={statusFilter === status}
+                            onCheckedChange={() => setStatusFilter(status === statusFilter ? "All" : status)}
+                            className={cn(status === 'Escalated' && "text-destructive focus:text-destructive")}
+                        >
+                            {status}
+                        </DropdownMenuCheckboxItem>
+                    ))}
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>
@@ -380,10 +381,21 @@ export function CitizenComplaintsTable() {
                          </div>
                       </TableCell>
                       <TableCell>
-                        <Badge className={cn(statusStyle.badge, "gap-1.5 pl-2 pr-3")}>
-                          {statusStyle.icon}
-                          <span className="font-medium">{displayStatus}</span>
-                        </Badge>
+                        {complaint.status === 'Rejected' ? (
+                          <Button 
+                            variant="outline" 
+                            size="sm" 
+                            className="text-destructive border-destructive/50 hover:bg-destructive/10 hover:text-destructive"
+                            onClick={() => { setComplaintForAction(complaint); setShowRejectionDialog(true); }}
+                          >
+                            <XCircle className="mr-2 h-4 w-4" /> View Reason
+                          </Button>
+                        ) : (
+                          <Badge className={cn(statusStyle.badge, "gap-1.5 pl-2 pr-3")}>
+                            {statusStyle.icon}
+                            <span className="font-medium">{displayStatus}</span>
+                          </Badge>
+                        )}
                       </TableCell>
                       <TableCell className="text-muted-foreground font-mono">{formatDate(complaint.createdAt)}</TableCell>
                       <TableCell className="text-muted-foreground font-mono">{formatDate(complaint.updatedAt)}</TableCell>
@@ -418,7 +430,7 @@ export function CitizenComplaintsTable() {
                               disabled={complaint.status !== 'Pending'}
                               onSelect={(e) => {
                                 e.preventDefault();
-                                setComplaintToWithdraw(complaint);
+                                setComplaintForAction(complaint);
                                 setShowWithdrawAlert(true);
                               }}
                             >
@@ -450,12 +462,14 @@ export function CitizenComplaintsTable() {
           </div>
         </CardContent>
       </Card>
+      
+      {/* DIALOGS FOR ACTIONS */}
       <AlertDialog open={showWithdrawAlert} onOpenChange={setShowWithdrawAlert}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Are you sure you want to withdraw this complaint?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently delete the complaint record for "{complaintToWithdraw?.title}". This action cannot be undone.
+              This will permanently delete the complaint record for "{complaintForAction?.title}". This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -471,6 +485,70 @@ export function CitizenComplaintsTable() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <Dialog open={showRejectionDialog} onOpenChange={setShowRejectionDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2"><XCircle className="text-destructive" /> Complaint Rejected</DialogTitle>
+            <DialogDescription>
+              The department has provided the following reason for rejecting your complaint.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-4 space-y-4">
+            <blockquote className="border-l-2 pl-6 italic bg-muted p-4 rounded-md">
+              {complaintForAction?.rejectionReason || "No reason was provided by the department."}
+            </blockquote>
+            <div>
+              <h4 className="font-semibold mb-2">What can you do next?</h4>
+              <p className="text-sm text-muted-foreground">
+                Based on the reason, you can choose to re-file with more information or appeal the decision if you disagree.
+              </p>
+            </div>
+          </div>
+          <DialogFooter className="sm:justify-between gap-2">
+            <Button variant="outline" onClick={() => { setShowRejectionDialog(false); setComplaintForAction(null); }}>
+              Close
+            </Button>
+            <div className="flex gap-2">
+              <Button onClick={() => { setShowAppealDialog(true); }}>
+                Appeal Decision
+              </Button>
+              <Button variant="secondary" onClick={() => handleRefile(complaintForAction!)}>
+                Re-file with new info
+              </Button>
+            </div>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      
+      <Dialog open={showAppealDialog} onOpenChange={setShowAppealDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Appeal Rejection</DialogTitle>
+            <DialogDescription>
+              Your appeal will be sent to a Super Admin for review. Please state clearly why you believe the rejection was incorrect.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-4 space-y-2">
+            <Label htmlFor="appealReason">Reason for Appeal</Label>
+            <Textarea 
+              id="appealReason"
+              placeholder="e.g., 'The department states this is private property, but it is a public road access...' or 'The reason provided is unclear and I request a second review...'"
+              value={appealReason}
+              onChange={(e) => setAppealReason(e.target.value)}
+              rows={5}
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setShowAppealDialog(false)} disabled={isAppealing}>Cancel</Button>
+            <Button onClick={handleAppealSubmit} disabled={isAppealing}>
+              {isAppealing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              <Send className="mr-2 h-4 w-4" />
+              Submit Appeal
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

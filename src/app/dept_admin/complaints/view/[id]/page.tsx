@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect } from "react";
@@ -7,42 +8,17 @@ import { doc, getDoc, Timestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
 import { format } from "date-fns";
 import { useAppPortal } from "@/contexts/AppPortalContext";
+import type { Complaint } from "@/lib/types";
 
 // UI Components
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Loader2, ArrowLeft, Ban, ShieldAlert, FileText, CalendarDays, Tags, MapPin, Camera, Video, AlertTriangle, User, MessageSquare, CheckCircle2, Shuffle } from "lucide-react";
+import { Loader2, ArrowLeft, Ban, ShieldAlert, FileText, CalendarDays, Tags, MapPin, Camera, Video, AlertTriangle, User, MessageSquare, CheckCircle2, Shuffle, ShieldQuestion, XCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-
-interface Complaint {
-    id: string;
-    applicationNumber: string;
-    title: string;
-    description: string;
-    category: string;
-    status: "Pending" | "In-Progress" | "Resolved" | "Rejected" | "Re-assignment Requested";
-    location: string;
-    userId: string;
-    userName: string;
-    createdAt: Timestamp;
-    updatedAt: Timestamp;
-    priority: "High" | "Medium" | "Low";
-    severity: "Critical" | "High" | "Medium" | "Low";
-    deadline: string;
-    tags: string[];
-    photoURL?: string;
-    videoURL?: string;
-    departmentRemarks?: string;
-    resolutionSummary?: string;
-    resolutionPhotoURL?: string;
-    reassignmentReason?: string;
-    suggestedDepartment?: string;
-    reassignmentRemarks?: string;
-}
 
 const statusStyles: Record<Complaint["status"], string> = {
   Pending: "bg-amber-500 text-amber-950",
@@ -50,6 +26,7 @@ const statusStyles: Record<Complaint["status"], string> = {
   Resolved: "bg-green-600 text-white",
   Rejected: "bg-rose-600 text-white",
   "Re-assignment Requested": "bg-purple-500 text-white",
+  Appealed: "bg-orange-500 text-white",
 };
 
 const priorityStyles: Record<Complaint["priority"], string> = {
@@ -210,6 +187,19 @@ export default function ViewDepartmentGrievancePage() {
                     </div>
                 )}
                 
+                 {complaint.status === 'Appealed' && (
+                  <Alert className="bg-orange-50 border-orange-200">
+                      <ShieldQuestion className="h-4 w-4 text-orange-700" />
+                      <AlertTitle className="text-orange-800 font-semibold">This Complaint Has Been Appealed</AlertTitle>
+                      <AlertDescription className="text-orange-700">
+                          The citizen has appealed the rejection. This case is now under review by a Super Admin.
+                          <blockquote className="mt-2 text-xs italic border-l-2 pl-2 border-orange-300">
+                              Citizen's Appeal Reason: "{complaint.appealReason}"
+                          </blockquote>
+                      </AlertDescription>
+                  </Alert>
+                )}
+                
                 {/* Triage Info */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div className="flex items-center gap-3 rounded-lg border p-3 bg-card">
@@ -249,6 +239,13 @@ export default function ViewDepartmentGrievancePage() {
                     <h3 className="font-semibold flex items-center gap-2"><FileText className="h-5 w-5"/> Complaint Details</h3>
                     <p className="text-muted-foreground bg-muted/50 p-4 rounded-md border">{complaint.description}</p>
                 </div>
+                
+                 {complaint.rejectionReason && (
+                     <div className="space-y-2">
+                        <h3 className="font-semibold flex items-center gap-2 text-destructive"><XCircle className="h-5 w-5"/> Rejection Reason</h3>
+                        <p className="text-muted-foreground bg-red-50 p-4 rounded-md border border-red-200">{complaint.rejectionReason}</p>
+                    </div>
+                )}
                 
                 {/* Department Remarks */}
                 {complaint.departmentRemarks && (
