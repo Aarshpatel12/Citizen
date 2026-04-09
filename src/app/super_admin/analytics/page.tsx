@@ -69,7 +69,7 @@ interface Complaint {
   userName: string;
   description: string;
   category: string;
-  status: "Pending" | "In-Progress" | "Resolved" | "Rejected" | "Re-assignment Requested";
+  status: "Pending" | "In-Progress" | "Resolved" | "Rejected" | "Re-assignment Requested" | "Appealed";
   createdAt: Timestamp;
   updatedAt: Timestamp;
   deadline?: string;
@@ -80,6 +80,8 @@ interface Complaint {
   coordinates?: { lat: number; lng: number };
   photoURL?: string;
   videoURL?: string;
+  rejectionReason?: string;
+  appealReason?: string;
 }
 
 interface UserProfile {
@@ -106,7 +108,8 @@ const statusChartConfig = {
   Pending: { label: "Pending", color: "hsl(var(--chart-5))" },
   "In-Progress": { label: "In-Progress", color: "hsl(var(--chart-2))" },
   Rejected: { label: "Rejected", color: "hsl(var(--destructive))" },
-  "Re-assignment Requested": { label: "Re-assignment", color: "hsl(var(--chart-3))" }
+  "Re-assignment Requested": { label: "Re-assignment", color: "hsl(var(--chart-3))" },
+  Appealed: { label: "Appealed", color: "hsl(var(--chart-1))" }
 } satisfies ChartConfig;
 
 const statusStyles: Record<Complaint["status"], string> = {
@@ -115,6 +118,7 @@ const statusStyles: Record<Complaint["status"], string> = {
     Resolved: "bg-green-100 text-green-800 border-green-200",
     Rejected: "bg-red-100 text-red-800 border-red-200",
     "Re-assignment Requested": "bg-purple-100 text-purple-800 border-purple-200",
+    Appealed: "bg-orange-100 text-orange-800 border-orange-200",
 };
 
 const priorityStyles: Record<Complaint['priority'] | 'default', string> = {
@@ -380,17 +384,17 @@ export default function AnalyticsPage() {
     const counts = dateFilteredComplaints.reduce((acc, complaint) => {
       const category = complaint.category || "Other";
       if (!acc[category]) {
-          acc[category] = { name: category, Pending: 0, "In-Progress": 0, Resolved: 0, Rejected: 0, "Re-assignment Requested": 0 };
+          acc[category] = { name: category, Pending: 0, "In-Progress": 0, Resolved: 0, Rejected: 0, "Re-assignment Requested": 0, Appealed: 0 };
       }
       if (complaint.status in acc[category]) {
         acc[category][complaint.status]++;
       }
       return acc;
-    }, {} as Record<string, { name: string; Pending: number; "In-Progress": number; Resolved: number; Rejected: number; "Re-assignment Requested": number; }>);
+    }, {} as Record<string, { name: string; Pending: number; "In-Progress": number; Resolved: number; Rejected: number; "Re-assignment Requested": number; Appealed: number; }>);
 
     return Object.values(counts).sort((a, b) => {
-        const totalA = a.Pending + a["In-Progress"] + a.Resolved + a.Rejected + a["Re-assignment Requested"];
-        const totalB = b.Pending + b["In-Progress"] + b.Resolved + b["Re-assignment Requested"];
+        const totalA = a.Pending + a["In-Progress"] + a.Resolved + a.Rejected + a["Re-assignment Requested"] + a.Appealed;
+        const totalB = b.Pending + b["In-Progress"] + b.Resolved + b["Re-assignment Requested"] + b.Appealed;
         return totalB - totalA;
     });
   }, [dateFilteredComplaints, selectedDept]);
@@ -622,6 +626,7 @@ export default function AnalyticsPage() {
                         <Bar dataKey="In-Progress" stackId="a" fill="var(--color-In-Progress)" radius={0} />
                         <Bar dataKey="Pending" stackId="a" fill="var(--color-Pending)" radius={0} />
                         <Bar dataKey="Re-assignment Requested" stackId="a" fill="var(--color-Re-assignment Requested)" radius={0} />
+                        <Bar dataKey="Appealed" stackId="a" fill="var(--color-Appealed)" radius={0} />
                         <Bar dataKey="Rejected" stackId="a" fill="var(--color-Rejected)" radius={[0, 4, 4, 0]} />
                       </BarChart>
                     </ChartContainer>
@@ -944,6 +949,31 @@ export default function AnalyticsPage() {
                         )}
                     </div>
                     
+                    {(selectedComplaint.rejectionReason || selectedComplaint.appealReason) && (
+                        <>
+                            <Separator />
+                            <div className="space-y-4">
+                                <h3 className="text-lg font-semibold border-b pb-2">Rejection & Appeal Context</h3>
+                                {selectedComplaint.rejectionReason && (
+                                    <div className="space-y-2">
+                                        <p className="font-medium text-muted-foreground">Department's Rejection Reason</p>
+                                        <blockquote className="p-4 rounded-md bg-red-50 border border-red-200 text-red-900 text-sm italic">
+                                            {selectedComplaint.rejectionReason}
+                                        </blockquote>
+                                    </div>
+                                )}
+                                {selectedComplaint.appealReason && (
+                                    <div className="space-y-2">
+                                        <p className="font-medium text-muted-foreground">Citizen's Appeal Reason</p>
+                                        <blockquote className="p-4 rounded-md bg-blue-50 border border-blue-200 text-blue-900 text-sm">
+                                            {selectedComplaint.appealReason}
+                                        </blockquote>
+                                    </div>
+                                )}
+                            </div>
+                        </>
+                    )}
+
                     <Separator />
 
                     {/* ADMINISTRATIVE CONTEXT */}
@@ -996,3 +1026,4 @@ export default function AnalyticsPage() {
     </>
   );
 }
+

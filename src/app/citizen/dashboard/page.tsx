@@ -136,6 +136,84 @@ export default function CitizenDashboardPage() {
     };
   }, [firebaseUser]);
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  // const dashboardStats = useMemo(() => {
+  //   if (complaints.length === 0) {
+  //     return {
+  //       activeRange: "N/A",
+  //       avgResolutionTime: "N/A",
+  //       totalComplaints: 0,
+  //       openComplaints: 0,
+  //     };
+  //   }
+
+  //   // Active Range
+  //   const allDates = complaints.flatMap(c => [c.createdAt.toDate(), c.updatedAt.toDate()]);
+  //   const minDate = new Date(Math.min(...allDates.map(d => d.getTime())));
+  //   const maxDate = new Date(Math.max(...allDates.map(d => d.getTime())));
+  //   const activeRange = `${format(minDate, "dd MMM")} - ${format(maxDate, "dd MMM")}`;
+
+  //   // Avg Resolution Time
+  //   const resolvedComplaints = complaints.filter(c => c.status === 'Resolved');
+  //   let avgResolutionTime: string | number = "N/A";
+  //   if (resolvedComplaints.length > 0) {
+  //     const totalResolutionTime = resolvedComplaints.reduce((acc, c) => {
+  //       const resolutionTime = c.updatedAt.toMillis() - c.createdAt.toMillis();
+  //       return acc + resolutionTime;
+  //     }, 0);
+  //     const avgTimeInDays = totalResolutionTime / resolvedComplaints.length / (1000 * 60 * 60 * 24);
+  //     avgResolutionTime = `${avgTimeInDays.toFixed(1)} Days`;
+  //   }
+
+  //   const totalComplaints = complaints.length;
+  //   const openComplaints = complaints.filter(c => c.status === 'Pending' || c.status === 'In-Progress').length;
+
+  //   return { activeRange, avgResolutionTime, totalComplaints, openComplaints };
+  // }, [complaints]);
+
+
   const dashboardStats = useMemo(() => {
     if (complaints.length === 0) {
       return {
@@ -146,29 +224,90 @@ export default function CitizenDashboardPage() {
       };
     }
 
-    // Active Range
-    const allDates = complaints.flatMap(c => [c.createdAt.toDate(), c.updatedAt.toDate()]);
-    const minDate = new Date(Math.min(...allDates.map(d => d.getTime())));
-    const maxDate = new Date(Math.max(...allDates.map(d => d.getTime())));
-    const activeRange = `${format(minDate, "dd MMM")} - ${format(maxDate, "dd MMM")}`;
+    // Helper function to safely convert potential timestamp formats
+    const safeToDate = (field: any) => {
+      if (!field) return null;
+      if (typeof field.toDate === 'function') return field.toDate();
+      // Handle cases where it might already be a Date object or a string
+      const date = new Date(field);
+      return isNaN(date.getTime()) ? null : date;
+    };
 
-    // Avg Resolution Time
-    const resolvedComplaints = complaints.filter(c => c.status === 'Resolved');
-    let avgResolutionTime: string | number = "N/A";
+    // 1. Safe Active Range Calculation
+    const allDates: Date[] = complaints.flatMap(c => {
+      const created = safeToDate(c.createdAt);
+      const updated = safeToDate(c.updatedAt);
+      const dates = [];
+      if (created) dates.push(created);
+      if (updated) dates.push(updated);
+      return dates;
+    });
+
+    let activeRange = "N/A";
+    if (allDates.length > 0) {
+      const minDate = new Date(Math.min(...allDates.map(d => d.getTime())));
+      const maxDate = new Date(Math.max(...allDates.map(d => d.getTime())));
+      activeRange = `${format(minDate, "dd MMM")} - ${format(maxDate, "dd MMM")}`;
+    }
+
+    // 2. Safe Avg Resolution Time Calculation
+    const resolvedComplaints = complaints.filter(c => 
+      c.status === 'Resolved' && c.createdAt && c.updatedAt
+    );
+    
+    let avgResolutionTime: string = "N/A";
     if (resolvedComplaints.length > 0) {
       const totalResolutionTime = resolvedComplaints.reduce((acc, c) => {
-        const resolutionTime = c.updatedAt.toMillis() - c.createdAt.toMillis();
-        return acc + resolutionTime;
+        const start = safeToDate(c.createdAt)?.getTime() || 0;
+        const end = safeToDate(c.updatedAt)?.getTime() || 0;
+        return acc + (end - start);
       }, 0);
+      
       const avgTimeInDays = totalResolutionTime / resolvedComplaints.length / (1000 * 60 * 60 * 24);
       avgResolutionTime = `${avgTimeInDays.toFixed(1)} Days`;
     }
 
     const totalComplaints = complaints.length;
-    const openComplaints = complaints.filter(c => c.status === 'Pending' || c.status === 'In-Progress').length;
+    const openComplaints = complaints.filter(c => 
+      c.status === 'Pending' || c.status === 'In-Progress'
+    ).length;
 
     return { activeRange, avgResolutionTime, totalComplaints, openComplaints };
   }, [complaints]);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
   const departmentChartData = useMemo(() => {
     const complaintsByDept = complaints.reduce((acc, complaint) => {
@@ -183,6 +322,7 @@ export default function CitizenDashboardPage() {
     }));
   }, [complaints]);
 
+
   const statusChartData = useMemo(() => {
     const counts = complaints.reduce((acc, complaint) => {
       acc[complaint.status] = (acc[complaint.status] || 0) + 1;
@@ -191,6 +331,42 @@ export default function CitizenDashboardPage() {
     
     return Object.entries(counts).map(([name, count]) => ({ name, complaints: count, fill: `var(--color-${name})` }));
   }, [complaints]);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
   if (loading) {
