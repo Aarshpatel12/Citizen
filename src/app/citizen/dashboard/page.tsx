@@ -50,16 +50,16 @@ const departmentChartConfig = {
   complaints: {
     label: "Complaints",
   },
-  Water: { label: "Water" },
-  Electricity: { label: "Electricity" },
-  Roads: { label: "Roads" },
-  Sanitation: { label: "Sanitation" },
-  "Health Department": { label: "Health" },
-  "Education Department": { label: "Education" },
-  "Transport Department": { label: "Transport" },
-  "Revenue Department": { label: "Revenue" },
-  "Public Works Department": { label: "PWD" },
-  Other: { label: "Other" },
+  Water: { label: "Water", color: "hsl(var(--chart-1))" },
+  Electricity: { label: "Electricity", color: "hsl(var(--chart-2))" },
+  Roads: { label: "Roads", color: "hsl(var(--chart-3))" },
+  Sanitation: { label: "Sanitation", color: "hsl(var(--chart-4))" },
+  "Health Department": { label: "Health", color: "hsl(var(--chart-5))" },
+  "Education Department": { label: "Education", color: "hsl(var(--chart-1))" },
+  "Transport Department": { label: "Transport", color: "hsl(var(--chart-2))" },
+  "Revenue Department": { label: "Revenue", color: "hsl(var(--chart-3))" },
+  "Public Works Department": { label: "PWD", color: "hsl(var(--chart-4))" },
+  Other: { label: "Other", color: "hsl(var(--muted))" },
 } satisfies ChartConfig;
 
 
@@ -175,35 +175,15 @@ export default function CitizenDashboardPage() {
 
   const departmentChartData = useMemo(() => {
     const complaintsByDept = complaints.reduce((acc, complaint) => {
-      if (!acc[complaint.category]) {
-        acc[complaint.category] = [];
-      }
-      acc[complaint.category].push(complaint);
+      acc[complaint.category] = (acc[complaint.category] || 0) + 1;
       return acc;
-    }, {} as Record<string, Complaint[]>);
-
-    const now = new Date();
-
-    return Object.entries(complaintsByDept).map(([name, deptComplaints]) => {
-      let fill = "hsl(var(--chart-4))"; // Green by default (all issues resolved/closed)
-      
-      const hasPendingOrInProgress = deptComplaints.some(c => c.status === 'Pending' || c.status === 'In-Progress');
-      const hasOverdue = deptComplaints.some(c => 
-        (c.status === 'Pending' || c.status === 'In-Progress') && c.deadline && (new Date(c.deadline) < now)
-      );
-
-      if (hasOverdue) {
-        fill = "hsl(var(--destructive))"; // Red for overdue
-      } else if (hasPendingOrInProgress) {
-        fill = "hsl(var(--chart-5))"; // Yellow for pending but not overdue
-      }
-
-      return {
-        name,
-        complaints: deptComplaints.length,
-        fill,
-      };
-    });
+    }, {} as Record<string, number>);
+  
+    return Object.entries(complaintsByDept).map(([name, count]) => ({
+      name,
+      complaints: count,
+      fill: departmentChartConfig[name as keyof typeof departmentChartConfig]?.color || 'hsl(var(--muted))',
+    }));
   }, [complaints]);
 
   const statusChartData = useMemo(() => {
@@ -374,3 +354,5 @@ export default function CitizenDashboardPage() {
     </div>
   );
 }
+
+    
