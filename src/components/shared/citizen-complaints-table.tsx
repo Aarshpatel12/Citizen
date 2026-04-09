@@ -62,6 +62,7 @@ import {
   Construction,
   Grip,
   FileQuestion,
+  ShieldAlert,
 } from "lucide-react";
 
 interface Complaint {
@@ -76,7 +77,10 @@ interface Complaint {
   deadline?: string;
 }
 
-const statusStyles: Record<Complaint["status"], { badge: string; icon: React.ReactNode; }> = {
+// Define Escalated as a possible display status
+type DisplayStatus = Complaint['status'] | 'Escalated';
+
+const statusStyles: Record<DisplayStatus, { badge: string; icon: React.ReactNode; }> = {
   Pending: {
     badge: "bg-chart-5/10 text-chart-5 border-chart-5/20",
     icon: <Clock className="h-3.5 w-3.5" />,
@@ -96,6 +100,11 @@ const statusStyles: Record<Complaint["status"], { badge: string; icon: React.Rea
   "Re-assignment Requested": {
     badge: "bg-purple-100 text-purple-800 border-purple-200",
     icon: <FileQuestion className="h-3.5 w-3.5" />,
+  },
+  // Add the new Escalated status style
+  Escalated: {
+    badge: "bg-destructive/10 text-destructive border-destructive/20 font-bold",
+    icon: <ShieldAlert className="h-3.5 w-3.5" />,
   },
 };
 
@@ -194,8 +203,17 @@ export function CitizenComplaintsTable() {
   const filteredComplaints = useMemo(() => {
     return complaints
       .filter((complaint) => {
+        const now = new Date();
+        const isOverdue =
+            complaint.deadline &&
+            (complaint.status === 'Pending' || complaint.status === 'In-Progress' || complaint.status === 'Re-assignment Requested') &&
+            parseISO(complaint.deadline) < now;
+        
+        const displayStatus = isOverdue ? 'Escalated' : complaint.status;
+
         if (statusFilter === "All") return true;
-        return complaint.status === statusFilter;
+        if (statusFilter === 'Escalated') return isOverdue;
+        return displayStatus === statusFilter;
       })
       .filter((complaint) => {
         const searchTermLower = searchTerm.toLowerCase();
@@ -266,6 +284,13 @@ export function CitizenComplaintsTable() {
                     >
                       All
                     </DropdownMenuCheckboxItem>
+                     <DropdownMenuCheckboxItem
+                      checked={statusFilter === "Escalated"}
+                      onCheckedChange={() => setStatusFilter("Escalated")}
+                      className="text-destructive focus:text-destructive"
+                    >
+                      Escalated
+                    </DropdownMenuCheckboxItem>
                     <DropdownMenuCheckboxItem
                       checked={statusFilter === "Pending"}
                       onCheckedChange={() => setStatusFilter("Pending")}
@@ -322,17 +347,28 @@ export function CitizenComplaintsTable() {
                 ) : filteredComplaints.length > 0 ? (
                   filteredComplaints.map((complaint) => {
                     const DepartmentIcon = departmentIcons[complaint.category] || FileText;
+
+                    const now = new Date();
+                    const isOverdue =
+                      complaint.deadline &&
+                      (complaint.status === 'Pending' || complaint.status === 'In-Progress' || complaint.status === 'Re-assignment Requested') &&
+                      parseISO(complaint.deadline) < now;
+
+                    const displayStatus: DisplayStatus = isOverdue ? 'Escalated' : complaint.status;
+                    const statusStyle = statusStyles[displayStatus];
+                    
                     return (
                     <TableRow
                       key={complaint.id}
                       className={cn(
                         "border-l-4 transition-colors duration-200 hover:bg-muted/50",
-                        complaint.priority === 'High' ? "border-destructive" : "border-transparent"
+                        isOverdue ? "border-destructive" : (complaint.priority === 'High' ? "border-amber-500" : "border-transparent")
                       )}
                     >
                       <TableCell className="font-semibold text-primary">
                         <div className="flex items-center gap-2">
-                          {complaint.priority === 'High' && <AlertTriangle className="h-4 w-4 text-destructive" title="High Priority" />}
+                          {(complaint.priority === 'High' && !isOverdue) && <AlertTriangle className="h-4 w-4 text-amber-500" title="High Priority" />}
+                          {isOverdue && <ShieldAlert className="h-4 w-4 text-destructive" title="This complaint is overdue" />}
                           <span>{complaint.applicationNumber}</span>
                         </div>
                       </TableCell>
@@ -344,9 +380,9 @@ export function CitizenComplaintsTable() {
                          </div>
                       </TableCell>
                       <TableCell>
-                        <Badge className={cn(statusStyles[complaint.status].badge, "gap-1.5 pl-2 pr-3")}>
-                          {statusStyles[complaint.status].icon}
-                          <span className="font-medium">{complaint.status}</span>
+                        <Badge className={cn(statusStyle.badge, "gap-1.5 pl-2 pr-3")}>
+                          {statusStyle.icon}
+                          <span className="font-medium">{displayStatus}</span>
                         </Badge>
                       </TableCell>
                       <TableCell className="text-muted-foreground font-mono">{formatDate(complaint.createdAt)}</TableCell>

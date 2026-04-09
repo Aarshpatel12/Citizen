@@ -75,9 +75,43 @@ export default function SuperAdminPortalLayout({ children }: { children: React.R
     return () => unsubscribe();
   }, []);
 
+  // useEffect(() => {
+  //   if (!authInitialized) return;
+
+  //   if (firebaseUser) {
+  //     setProfileStatus("loading");
+  //     getDoc(doc(db, "users", firebaseUser.uid))
+  //       .then((docSnap) => {
+  //         if (docSnap.exists()) {
+  //           const userData = docSnap.data() as UserProfile;
+  //           if (userData.role === "super_admin") {
+  //             setUserProfile(userData);
+  //             setProfileStatus("loaded");
+  //           } else {
+  //             setProfileStatus("role-mismatch");
+  //             toast({ variant: "destructive", title: "Access Denied", description: "You do not have permission to access this portal." });
+  //             router.replace(`/${userData.role || 'citizen'}/dashboard`);
+  //           }
+  //         } else {
+  //           setProfileStatus("error");
+  //           toast({ variant: "destructive", title: "Profile Data Missing" });
+  //           signOut(auth);
+  //         }
+  //       })
+  //       .catch((err) => {
+  //         console.error("Firestore error:", err);
+  //         setProfileStatus("error");
+  //         toast({ variant: "destructive", title: "Error fetching profile" });
+  //         signOut(auth);
+  //       });
+  //   } else {
+  //     router.replace("/login");
+  //   }
+  // }, [authInitialized, firebaseUser, router, toast]);
+  
   useEffect(() => {
     if (!authInitialized) return;
-
+  
     if (firebaseUser) {
       setProfileStatus("loading");
       getDoc(doc(db, "users", firebaseUser.uid))
@@ -89,27 +123,28 @@ export default function SuperAdminPortalLayout({ children }: { children: React.R
               setProfileStatus("loaded");
             } else {
               setProfileStatus("role-mismatch");
-              toast({ variant: "destructive", title: "Access Denied", description: "You do not have permission to access this portal." });
+              toast({ variant: "destructive", title: "Access Denied", description: "You do not have permission." });
               router.replace(`/${userData.role || 'citizen'}/dashboard`);
             }
           } else {
             setProfileStatus("error");
-            toast({ variant: "destructive", title: "Profile Data Missing" });
             signOut(auth);
           }
         })
         .catch((err) => {
           console.error("Firestore error:", err);
           setProfileStatus("error");
-          toast({ variant: "destructive", title: "Error fetching profile" });
           signOut(auth);
         });
     } else {
-      router.replace("/login");
+      // CHANGE THIS LOGIC:
+      // Only redirect to login if they are trying to access a protected admin route.
+      // If they are on the root ('/') after logout, leave them there.
+      if (pathname.startsWith("/super_admin")) {
+        router.replace("/login");
+      }
     }
-  }, [authInitialized, firebaseUser, router, toast]);
-  
-
+  }, [authInitialized, firebaseUser, router, toast, pathname]); // Added pathname to dependencies
   const getPageTitle = () => {
     if (pathname === "/super_admin/dashboard") return "Super Admin Dashboard";
     if (pathname.includes("/users")) return "User Management";
