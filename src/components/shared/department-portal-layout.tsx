@@ -15,7 +15,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { FileWarning, LayoutGrid, Loader2, LogOut, PanelLeft, Settings, Shield, Bell, MessageSquare, Users } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { FileWarning, LayoutGrid, Loader2, LogOut, PanelLeft, Settings, Shield, Bell, MessageSquare, Users, X, Megaphone } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { AppPortalContext, UserProfile } from "@/contexts/AppPortalContext";
@@ -84,6 +85,9 @@ export default function DepartmentPortalLayout({ children }: { children: React.R
   const [urgentNotifications, setUrgentNotifications] = useState<ComplaintAlert[]>([]);
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [pendingCount, setPendingCount] = useState(0);
+
+  const [activeBroadcast, setActiveBroadcast] = useState<{ id: string; message: string; type: 'Info' | 'Warning' | 'Critical' } | null>(null);
+  const [isBroadcastDismissed, setIsBroadcastDismissed] = useState(false);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
@@ -184,13 +188,33 @@ export default function DepartmentPortalLayout({ children }: { children: React.R
         });
     });
 
+    // --- Listener for broadcasts ---
+    const broadcastQuery = query(
+      collection(db, "broadcasts"),
+      where("isActive", "==", true),
+      limit(1)
+    );
+    const broadcastUnsubscribe = onSnapshot(broadcastQuery, (snapshot) => {
+      if (!snapshot.empty) {
+        const broadcastData = snapshot.docs[0].data();
+        const broadcastId = snapshot.docs[0].id;
+        if (activeBroadcast?.id !== broadcastId) {
+          setActiveBroadcast({ id: broadcastId, ...broadcastData } as any);
+          setIsBroadcastDismissed(false);
+        }
+      } else {
+        setActiveBroadcast(null);
+      }
+    });
+
 
     return () => {
       unreadUnsubscribe();
       urgentUnsubscribe();
       reminderUnsubscribe();
+      broadcastUnsubscribe();
     };
-  }, [userProfile, toast]);
+  }, [userProfile, toast, activeBroadcast]);
 
   const handleMarkReminderAsRead = async (id: string) => {
     try {
@@ -383,6 +407,36 @@ export default function DepartmentPortalLayout({ children }: { children: React.R
             </header>
 
             <main className="flex-1 p-4 sm:p-6 bg-muted/40">
+                {activeBroadcast && !isBroadcastDismissed && (
+                    <Alert
+                        variant={activeBroadcast.type === 'Critical' ? 'destructive' : 'default'}
+                        className={cn(
+                            "mb-6 shadow-lg relative pr-10",
+                            activeBroadcast.type === 'Info' && "bg-blue-50 border-blue-300 text-blue-900",
+                            activeBroadcast.type === 'Warning' && "bg-amber-50 border-amber-300 text-amber-900",
+                        )}
+                    >
+                        <Megaphone className={cn(
+                            "h-4 w-4",
+                            activeBroadcast.type === 'Info' && "!text-blue-900",
+                            activeBroadcast.type === 'Warning' && "!text-amber-900",
+                            activeBroadcast.type === 'Critical' && "!text-destructive",
+                        )} />
+                        <AlertTitle className="font-bold">
+                            {activeBroadcast.type} Announcement
+                        </AlertTitle>
+                        <AlertDescription className={cn(activeBroadcast.type !== 'Critical' && 'text-foreground/80')}>
+                            {activeBroadcast.message}
+                        </AlertDescription>
+                        <button
+                            onClick={() => setIsBroadcastDismissed(true)}
+                            className="absolute top-2 right-2 p-1 rounded-full text-foreground/60 hover:bg-black/10 hover:text-foreground transition-colors"
+                            aria-label="Dismiss announcement"
+                        >
+                            <X className="h-4 w-4" />
+                        </button>
+                    </Alert>
+                )}
                 {children}
             </main>
           </div>

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, useCallback } from "react";
 import { onAuthStateChanged, User, signOut } from "firebase/auth";
-import { doc, getDoc, collection, query, where, onSnapshot } from "firebase/firestore";
+import { doc, getDoc, collection, query, where, onSnapshot, limit } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase/client";
 import type { Complaint } from "@/lib/types";
 
@@ -14,7 +14,8 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { FileText, LayoutGrid, Loader2, LogOut, PanelLeft, PlusCircle, Settings, Shield, Bell, Search, Command } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { FileText, LayoutGrid, Loader2, LogOut, PanelLeft, PlusCircle, Settings, Shield, Bell, Search, Command, X, Megaphone } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { AppPortalContext, UserProfile } from "@/contexts/AppPortalContext";
@@ -69,6 +70,11 @@ export default function CitizenPortalLayout({ children }: { children: React.Reac
   const [complaintsStatus, setComplaintsStatus] = useState<"loading" | "loaded">("loading");
 
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
+
+  // Add new state for broadcast
+  const [activeBroadcast, setActiveBroadcast] = useState<{ id: string; message: string; type: 'Info' | 'Warning' | 'Critical' } | null>(null);
+  const [isBroadcastDismissed, setIsBroadcastDismissed] = useState(false);
+
 
   // Effect for Auth State
   useEffect(() => {
@@ -151,6 +157,32 @@ export default function CitizenPortalLayout({ children }: { children: React.Reac
     document.addEventListener("keydown", down);
     return () => document.removeEventListener("keydown", down);
   }, []);
+
+  // Add new effect for broadcast listener
+  useEffect(() => {
+    const broadcastQuery = query(
+      collection(db, "broadcasts"),
+      where("isActive", "==", true),
+      limit(1)
+    );
+
+    const unsubscribe = onSnapshot(broadcastQuery, (snapshot) => {
+      if (!snapshot.empty) {
+        const broadcastData = snapshot.docs[0].data();
+        const broadcastId = snapshot.docs[0].id;
+        
+        // Check if this is a new broadcast to avoid resetting dismissal of current one
+        if (activeBroadcast?.id !== broadcastId) {
+          setActiveBroadcast({ id: broadcastId, ...broadcastData } as any);
+          setIsBroadcastDismissed(false); // Show new broadcast even if old one was dismissed
+        }
+      } else {
+        setActiveBroadcast(null);
+      }
+    });
+
+    return () => unsubscribe();
+  }, [activeBroadcast]);
 
   const getGreeting = () => {
     const currentHour = new Date().getHours();
@@ -306,7 +338,37 @@ export default function CitizenPortalLayout({ children }: { children: React.Reac
               </header>
 
               <main className="flex-1 p-4 sm:p-6 bg-muted/40">
-                  {children}
+                {activeBroadcast && !isBroadcastDismissed && (
+                    <Alert
+                        variant={activeBroadcast.type === 'Critical' ? 'destructive' : 'default'}
+                        className={cn(
+                            "mb-6 shadow-lg relative pr-10",
+                            activeBroadcast.type === 'Info' && "bg-blue-50 border-blue-300 text-blue-900",
+                            activeBroadcast.type === 'Warning' && "bg-amber-50 border-amber-300 text-amber-900",
+                        )}
+                    >
+                        <Megaphone className={cn(
+                            "h-4 w-4",
+                            activeBroadcast.type === 'Info' && "!text-blue-900",
+                            activeBroadcast.type === 'Warning' && "!text-amber-900",
+                            activeBroadcast.type === 'Critical' && "!text-destructive",
+                        )} />
+                        <AlertTitle className="font-bold">
+                            {activeBroadcast.type} Announcement
+                        </AlertTitle>
+                        <AlertDescription className={cn(activeBroadcast.type !== 'Critical' && 'text-foreground/80')}>
+                            {activeBroadcast.message}
+                        </AlertDescription>
+                        <button
+                            onClick={() => setIsBroadcastDismissed(true)}
+                            className="absolute top-2 right-2 p-1 rounded-full text-foreground/60 hover:bg-black/10 hover:text-foreground transition-colors"
+                            aria-label="Dismiss announcement"
+                        >
+                            <X className="h-4 w-4" />
+                        </button>
+                    </Alert>
+                )}
+                {children}
               </main>
             </div>
           </div>
