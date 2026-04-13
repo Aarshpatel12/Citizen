@@ -3,20 +3,22 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { onAuthStateChanged, User, signOut } from "firebase/auth";
-import { doc, getDoc, collection, query, where, onSnapshot, limit } from "firebase/firestore";
+import { doc, getDoc, collection, query, where, onSnapshot, limit, updateDoc } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase/client";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Users, LayoutGrid, Loader2, LogOut, PanelLeft, PlusCircle, Settings, Shield, Bell, Search, Command, BarChart, X, Megaphone } from "lucide-react";
+import { Users, LayoutGrid, Loader2, LogOut, PanelLeft, PlusCircle, Settings, Shield, Bell, Search, Command, BarChart, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
+import { Badge } from "@/components/ui/badge";
+
 
 interface UserProfile {
   fullName: string;
@@ -69,8 +71,7 @@ export default function SuperAdminPortalLayout({ children }: { children: React.R
   const [profileStatus, setProfileStatus] = useState<"loading" | "loaded" | "error" | "role-mismatch">("loading");
   
   const [activeBroadcast, setActiveBroadcast] = useState<{ id: string; message: string; type: 'Info' | 'Warning' | 'Critical' } | null>(null);
-  const [isBroadcastDismissed, setIsBroadcastDismissed] = useState(false);
-
+  const [isDeactivating, startDeactivating] = useTransition();
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
@@ -114,7 +115,7 @@ export default function SuperAdminPortalLayout({ children }: { children: React.R
     }
   }, [authInitialized, firebaseUser, router, toast, pathname]);
 
-    // Add new effect for broadcast listener
+  // Effect for broadcast listener
   useEffect(() => {
     const broadcastQuery = query(
       collection(db, "broadcasts"),
@@ -126,18 +127,35 @@ export default function SuperAdminPortalLayout({ children }: { children: React.R
       if (!snapshot.empty) {
         const broadcastData = snapshot.docs[0].data();
         const broadcastId = snapshot.docs[0].id;
-        
-        if (activeBroadcast?.id !== broadcastId) {
-          setActiveBroadcast({ id: broadcastId, ...broadcastData } as any);
-          setIsBroadcastDismissed(false);
-        }
+        setActiveBroadcast({ id: broadcastId, ...broadcastData } as any);
       } else {
         setActiveBroadcast(null);
       }
     });
 
     return () => unsubscribe();
-  }, [activeBroadcast]);
+  }, []);
+
+  const handleDeactivateBroadcast = async () => {
+    if (!activeBroadcast) return;
+    startDeactivating(async () => {
+        try {
+            const broadcastRef = doc(db, "broadcasts", activeBroadcast.id);
+            await updateDoc(broadcastRef, { isActive: false });
+            toast({
+                title: "Broadcast Deactivated",
+                description: "The announcement is no longer visible to users.",
+            });
+        } catch (error) {
+            console.error("Failed to deactivate broadcast:", error);
+            toast({
+                variant: "destructive",
+                title: "Error",
+                description: "Could not deactivate the broadcast.",
+            });
+        }
+    });
+  };
   
   const getPageTitle = () => {
     if (pathname === "/super_admin/dashboard") return "Super Admin Dashboard";
@@ -146,7 +164,6 @@ export default function SuperAdminPortalLayout({ children }: { children: React.R
     if (pathname.includes("/analytics")) return "Platform Analytics";
     return "Super Admin Portal";
   };
-
 
   const handleLogout = async () => {
     router.push('/');
@@ -276,35 +293,36 @@ export default function SuperAdminPortalLayout({ children }: { children: React.R
             </header>
 
             <main className="flex-1 p-4 sm:p-6 bg-muted/40">
-                {activeBroadcast && !isBroadcastDismissed && (
-                    <Alert
-                        variant={activeBroadcast.type === 'Critical' ? 'destructive' : 'default'}
-                        className={cn(
-                            "mb-6 shadow-lg relative pr-10",
-                            activeBroadcast.type === 'Info' && "bg-blue-50 border-blue-300 text-blue-900",
-                            activeBroadcast.type === 'Warning' && "bg-amber-50 border-amber-300 text-amber-900",
-                        )}
-                    >
-                        <Megaphone className={cn(
-                            "h-4 w-4",
-                            activeBroadcast.type === 'Info' && "!text-blue-900",
-                            activeBroadcast.type === 'Warning' && "!text-amber-900",
-                            activeBroadcast.type === 'Critical' && "!text-destructive",
-                        )} />
-                        <AlertTitle className="font-bold">
-                            {activeBroadcast.type} Announcement
-                        </AlertTitle>
-                        <AlertDescription className={cn(activeBroadcast.type !== 'Critical' && 'text-foreground/80')}>
-                            {activeBroadcast.message}
-                        </AlertDescription>
-                        <button
-                            onClick={() => setIsBroadcastDismissed(true)}
-                            className="absolute top-2 right-2 p-1 rounded-full text-foreground/60 hover:bg-black/10 hover:text-foreground transition-colors"
-                            aria-label="Dismiss announcement"
-                        >
-                            <X className="h-4 w-4" />
-                        </button>
-                    </Alert>
+                {activeBroadcast && (
+                  <Card className={cn(
+                      "mb-6 shadow-md border-l-4",
+                      activeBroadcast.type === 'Critical' && "border-destructive",
+                      activeBroadcast.type === 'Warning' && "border-amber-500",
+                      activeBroadcast.type === 'Info' && "border-blue-500",
+                  )}>
+                      <CardHeader>
+                          <CardTitle className="flex justify-between items-center text-lg">
+                              <div className="flex items-center gap-3">
+                                  <Badge variant={activeBroadcast.type === 'Critical' ? 'destructive' : 'secondary'}>
+                                      LIVE BROADCAST
+                                  </Badge>
+                                  <span>{activeBroadcast.type} Announcement</span>
+                              </div>
+                              <Button
+                                  variant="destructive"
+                                  size="sm"
+                                  onClick={handleDeactivateBroadcast}
+                                  disabled={isDeactivating}
+                              >
+                                  {isDeactivating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <X className="mr-2 h-4 w-4" />}
+                                  Stop Broadcast
+                              </Button>
+                          </CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                          <p className="text-sm text-foreground">{activeBroadcast.message}</p>
+                      </CardContent>
+                  </Card>
                 )}
                 {children}
             </main>
