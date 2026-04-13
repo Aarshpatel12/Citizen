@@ -1,15 +1,15 @@
 
 "use client";
 
-import React, { useEffect, useState, useMemo, useTransition } from "react";
+import React, { useState, useMemo, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { onAuthStateChanged, User } from "firebase/auth";
-import { collection, query, where, onSnapshot, Timestamp, doc, deleteDoc, updateDoc, serverTimestamp } from "firebase/firestore";
-import { auth, db } from "@/lib/firebase/client";
+import { Timestamp, doc, deleteDoc, updateDoc, serverTimestamp } from "firebase/firestore";
+import { db } from "@/lib/firebase/client";
 import { format, parseISO } from "date-fns";
 import { cn } from "@/lib/utils";
 import type { Complaint } from "@/lib/types";
+import { useAppPortal } from "@/contexts/AppPortalContext";
 
 // UI Components
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -106,12 +106,12 @@ const departmentIcons: Record<string, React.ElementType> = {
 
 
 export function CitizenComplaintsTable() {
-  const [complaints, setComplaints] = useState<Complaint[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const { complaints, complaintsStatus } = useAppPortal();
+  const isLoading = complaintsStatus === 'loading';
+
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("All");
-  const [user, setUser] = useState<User | null>(null);
-
+  
   const [complaintForAction, setComplaintForAction] = useState<Complaint | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isAppealing, startAppealing] = useTransition();
@@ -123,46 +123,6 @@ export function CitizenComplaintsTable() {
 
   const { toast } = useToast();
   const router = useRouter();
-
-  useEffect(() => {
-    const unsubscribeAuth = onAuthStateChanged(auth, (currentUser) => {
-      setUser(currentUser);
-    });
-    return () => unsubscribeAuth();
-  }, []);
-
-  useEffect(() => {
-    if (!user) {
-      setIsLoading(false);
-      return;
-    };
-
-    setIsLoading(true);
-    const complaintsRef = collection(db, "complaints");
-    const q = query(complaintsRef, where("userId", "==", user.uid));
-
-    const unsubscribeSnap = onSnapshot(q, (snapshot) => {
-      const userComplaints = snapshot.docs.map((doc) => ({
-        id: doc.id,
-        ...doc.data(),
-      } as Complaint));
-
-      userComplaints.sort((a, b) => {
-        if (a.createdAt && b.createdAt) {
-          return b.createdAt.toMillis() - a.createdAt.toMillis();
-        }
-        return 0;
-      });
-
-      setComplaints(userComplaints);
-      setIsLoading(false);
-    }, (error) => {
-      console.error("Error fetching complaints: ", error);
-      setIsLoading(false);
-    });
-
-    return () => unsubscribeSnap();
-  }, [user]);
 
   const handleWithdrawConfirm = async () => {
     if (!complaintForAction) return;

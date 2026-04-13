@@ -1,17 +1,13 @@
 
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
-import Link from "next/link";
-import { onAuthStateChanged, User } from "firebase/auth";
-import { doc, getDoc, collection, query, where, onSnapshot, Timestamp } from "firebase/firestore";
-import { auth, db } from "@/lib/firebase/client";
+import { useMemo } from "react";
+import { Timestamp } from "firebase/firestore";
 import { format } from "date-fns";
+import { useAppPortal } from "@/contexts/AppPortalContext";
 import type { Complaint } from "@/lib/types";
 
-
 // UI Components
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PlusCircle, FileText, Loader2, Clock, CalendarDays } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -27,13 +23,6 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from "@/components/ui/chart";
-
-interface UserProfile {
-  fullName: string;
-  email: string;
-  district: string;
-  role: string;
-}
 
 const departmentChartConfig = {
   Water: { label: "Water", color: "hsl(var(--chart-1))" },
@@ -78,57 +67,8 @@ const statusChartConfig = {
 
 
 export default function CitizenDashboardPage() {
-  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
-  const [complaints, setComplaints] = useState<Complaint[]>([]);
-  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
-      setFirebaseUser(user);
-    });
-    return () => unsubscribeAuth();
-  }, []);
-
-  useEffect(() => {
-    if (!firebaseUser) {
-       setLoading(false);
-       return;
-    }
-
-    setLoading(true);
-    let complaintsUnsubscribe: () => void;
-
-    const profilePromise = getDoc(doc(db, "users", firebaseUser.uid)).then((docSnap) => {
-      if (docSnap.exists()) {
-        setUserProfile(docSnap.data() as UserProfile);
-      }
-    });
-
-    const complaintsQuery = query(collection(db, "complaints"), where("userId", "==", firebaseUser.uid));
-    complaintsUnsubscribe = onSnapshot(complaintsQuery, (snapshot) => {
-        const userComplaints = snapshot.docs.map((doc) => ({
-            id: doc.id,
-            ...doc.data(),
-        } as Complaint));
-        setComplaints(userComplaints);
-        
-        // Wait until profile is also loaded.
-        profilePromise.finally(() => {
-            setLoading(false);
-        });
-
-    }, (error) => {
-        console.error("Error fetching complaints:", error);
-        setLoading(false);
-    });
-
-    return () => {
-        if (complaintsUnsubscribe) {
-            complaintsUnsubscribe();
-        }
-    };
-  }, [firebaseUser]);
+  const { complaints, complaintsStatus } = useAppPortal();
+  const loading = complaintsStatus === 'loading';
 
   const dashboardStats = useMemo(() => {
     if (complaints.length === 0) {
@@ -140,16 +80,13 @@ export default function CitizenDashboardPage() {
       };
     }
 
-    // Helper function to safely convert potential timestamp formats
     const safeToDate = (field: Timestamp | Date | string | null | undefined): Date | null => {
       if (!field) return null;
       if (field instanceof Timestamp) return field.toDate();
-      // Handle cases where it might already be a Date object or a string
       const date = new Date(field);
       return isNaN(date.getTime()) ? null : date;
     };
 
-    // 1. Safe Active Range Calculation
     const allDates: Date[] = complaints.flatMap(c => {
       const created = safeToDate(c.createdAt);
       const updated = safeToDate(c.updatedAt);
@@ -166,7 +103,6 @@ export default function CitizenDashboardPage() {
       activeRange = `${format(minDate, "dd MMM")} - ${format(maxDate, "dd MMM")}`;
     }
 
-    // 2. Safe Avg Resolution Time Calculation
     const resolvedComplaints = complaints.filter(c => 
       c.status === 'Resolved' && c.createdAt && c.updatedAt
     );
@@ -334,7 +270,7 @@ export default function CitizenDashboardPage() {
                                 tickLine={false}
                                 axisLine={false}
                                 tickMargin={8}
-                                tickFormatter={(value) => (departmentChartConfig[value as keyof typeof departmentChartConfig]?.label || value).substring(0, 10)}
+                                tickFormatter={(value) => (departmentChartConfig[value as keyof typeof departmentChartConfig])?.label || value).substring(0, 10)}
                             />
                             <YAxis tickLine={false} axisLine={false} allowDecimals={false} />
                             <ChartTooltip
