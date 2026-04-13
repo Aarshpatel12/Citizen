@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { CreateDeptAdminModal } from "@/components/shared/create-dept-admin-modal";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
+import { CreateBroadcastModal } from "@/components/shared/CreateBroadcastModal";
 
 
 // Chart components
@@ -554,10 +555,7 @@ export default function SuperAdminDashboard() {
                 </CardHeader>
                 <CardContent className="grid gap-4">
                     <CreateDeptAdminModal />
-                    <Button variant="outline" disabled>
-                        <Megaphone className="mr-2 h-4 w-4" />
-                        Platform Broadcast (Soon)
-                    </Button>
+                    <CreateBroadcastModal />
                 </CardContent>
             </Card>
 

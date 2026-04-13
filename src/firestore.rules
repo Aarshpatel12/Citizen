@@ -122,5 +122,12 @@ service cloud.firestore {
       // No one can delete notifications from the client.
       allow delete: if false;
     }
+
+    match /broadcasts/{broadcastId} {
+      // Any authenticated user can read broadcasts. The client will filter for active ones.
+      allow read: if request.auth != null && isNotDisabled();
+      // Only Super Admins can create, update, or delete broadcasts.
+      allow write: if isSuperAdmin();
+    }
   }
 }
