@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useMemo } from "react";
@@ -129,15 +128,19 @@ export default function CitizenDashboardPage() {
 
   const departmentChartData = useMemo(() => {
     const complaintsByDept = complaints.reduce((acc, complaint) => {
-      acc[complaint.category] = (acc[complaint.category] || 0) + 1;
+      const categoryKey = complaint.category as keyof typeof departmentChartConfig;
+      if (!acc[categoryKey]) {
+        acc[categoryKey] = {
+          name: categoryKey,
+          complaints: 0,
+          fill: departmentChartConfig[categoryKey]?.color || 'hsl(var(--muted))'
+        };
+      }
+      acc[categoryKey].complaints++;
       return acc;
-    }, {} as Record<string, number>);
+    }, {} as Record<keyof typeof departmentChartConfig, { name: string; complaints: number; fill: string; }>);
   
-    return Object.entries(complaintsByDept).map(([name, count]) => ({
-      name,
-      complaints: count,
-      fill: (departmentChartConfig[name as keyof typeof departmentChartConfig])?.color || 'hsl(var(--muted))',
-    }));
+    return Object.values(complaintsByDept);
   }, [complaints]);
 
 
@@ -270,7 +273,7 @@ export default function CitizenDashboardPage() {
                                 tickLine={false}
                                 axisLine={false}
                                 tickMargin={8}
-                                tickFormatter={(value) => (departmentChartConfig[value as keyof typeof departmentChartConfig])?.label || value).substring(0, 10)}
+                                tickFormatter={(value) => ((departmentChartConfig[value as keyof typeof departmentChartConfig])?.label || value).toString().substring(0, 10)}
                             />
                             <YAxis tickLine={false} axisLine={false} allowDecimals={false} />
                             <ChartTooltip
