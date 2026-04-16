@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useAppPortal } from "@/contexts/AppPortalContext";
 import { FileText, LayoutGrid, Settings, Search, Loader2, Link as LinkIcon, Command as CommandIcon } from "lucide-react";
@@ -65,6 +65,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean, onOpenCh
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="p-0 gap-0 max-w-2xl top-[15vh] shadow-2xl">
+                <DialogTitle className="sr-only">Command Palette</DialogTitle>
                 <div className="flex items-center border-b px-4">
                     <Search className="h-5 w-5 mr-3 text-muted-foreground"/>
                     <Input
