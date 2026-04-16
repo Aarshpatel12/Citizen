@@ -4,7 +4,7 @@
 import { useEffect, useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { onSnapshot, collection, Timestamp, addDoc, serverTimestamp } from "firebase/firestore";
+import { Timestamp, addDoc, serverTimestamp, collection, doc } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -43,7 +43,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
@@ -60,48 +60,12 @@ import {
   type ChartConfig,
 } from "@/components/ui/chart";
 
-// Type definitions
-interface Complaint {
-  id: string;
-  userId: string;
-  applicationNumber: string;
-  title: string;
-  userName: string;
-  description: string;
-  category: string;
-  status: "Pending" | "In-Progress" | "Resolved" | "Rejected" | "Re-assignment Requested" | "Appealed";
-  createdAt: Timestamp;
-  updatedAt: Timestamp;
-  deadline?: string;
-  tags?: string[];
-  priority?: "High" | "Medium" | "Low";
-  severity?: "Critical" | "High" | "Medium" | "Low";
-  location?: string;
-  coordinates?: { lat: number; lng: number };
-  photoURL?: string;
-  videoURL?: string;
-  rejectionReason?: string;
-  appealReason?: string;
-}
-
-interface UserProfile {
-  uid: string;
-  role: string;
-  fullName: string;
-  email: string;
-  assignedDepartment?: string;
-  photoURL?: string;
-}
+// Context and Types
+import { useSuperAdminPortal, UserProfile } from "@/contexts/SuperAdminPortalContext";
+import { Complaint } from "@/lib/types";
 
 
 // Chart configurations
-const departmentChartConfig = {
-  complaints: {
-    label: "Complaints",
-    color: "hsl(var(--chart-1))",
-  },
-} satisfies ChartConfig;
-
 const statusChartConfig = {
   complaints: { label: "Complaints" },
   Resolved: { label: "Resolved", color: "hsl(var(--chart-4))" },
@@ -139,9 +103,9 @@ const severityStyles: Record<Complaint['severity'] | 'default', string> = {
 export default function AnalyticsPage() {
   const { toast } = useToast();
   const router = useRouter();
-  const [allComplaints, setAllComplaints] = useState<Complaint[]>([]);
-  const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
-  const [loadingData, setLoadingData] = useState(true);
+  
+  const { allUsers, allComplaints, complaintsStatus, usersStatus } = useSuperAdminPortal();
+  const loadingData = complaintsStatus === 'loading' || usersStatus === 'loading';
   
   // Filter States
   const [selectedDept, setSelectedDept] = useState<string>("All");
@@ -154,49 +118,6 @@ export default function AnalyticsPage() {
   // Modal State
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
   const [selectedComplaint, setSelectedComplaint] = useState<Complaint | null>(null);
-
-
-  // Data fetching for analytics
-  useEffect(() => {
-    setLoadingData(true);
-    let complaintsLoaded = false;
-    let usersLoaded = false;
-
-    const allDataLoaded = () => {
-        if(complaintsLoaded && usersLoaded) {
-            setLoadingData(false);
-        }
-    }
-
-    const complaintsUnsubscribe = onSnapshot(collection(db, "complaints"), (snapshot) => {
-        const complaintsData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }) as Complaint);
-        setAllComplaints(complaintsData);
-        complaintsLoaded = true;
-        allDataLoaded();
-    }, (err) => {
-        console.error("Error fetching complaints:", err);
-        toast({variant: 'destructive', title: "Failed to load complaint data"});
-        complaintsLoaded = true;
-        allDataLoaded();
-    });
-
-    const usersUnsubscribe = onSnapshot(collection(db, "users"), (snapshot) => {
-        const usersData = snapshot.docs.map(doc => ({ ...doc.data(), uid: doc.id }) as UserProfile);
-        setAllUsers(usersData);
-        usersLoaded = true;
-        allDataLoaded();
-    }, (err) => {
-        console.error("Error fetching users:", err);
-        toast({variant: 'destructive', title: "Failed to load user data"});
-        usersLoaded = true;
-        allDataLoaded();
-    });
-
-    return () => {
-        complaintsUnsubscribe();
-        usersUnsubscribe();
-    }
-  }, [toast]);
   
   const handleViewDetails = (complaint: Complaint) => {
     setSelectedComplaint(complaint);
@@ -1026,4 +947,3 @@ export default function AnalyticsPage() {
     </>
   );
 }
-

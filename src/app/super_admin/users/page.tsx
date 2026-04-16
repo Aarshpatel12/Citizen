@@ -2,7 +2,7 @@
 "use client";
 
 import { useEffect, useState, useMemo, useTransition } from "react";
-import { onSnapshot, collection, Timestamp, doc, updateDoc, query, where } from "firebase/firestore";
+import { Timestamp, doc, updateDoc, query, where, onSnapshot } from "firebase/firestore";
 import { db, auth } from "@/lib/firebase/client";
 import { sendPasswordResetEmail } from "firebase/auth";
 
@@ -34,22 +34,8 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 
 
-// Types & Constants
-interface UserProfile {
-  uid: string;
-  role: "citizen" | "dept_admin" | "dept_sub_member" | "super_admin";
-  fullName: string;
-  email: string;
-  mobile?: string;
-  district?: string;
-  assignedDepartment?: string;
-  createdAt: Timestamp;
-  disabled?: boolean;
-  notificationPrefs?: {
-      emailOnHighPriority: boolean;
-      smsOnHighPriority: boolean;
-  }
-}
+// Context and Types
+import { useSuperAdminPortal, UserProfile } from "@/contexts/SuperAdminPortalContext";
 
 const grievanceCategories = [
   "Water", "Electricity", "Roads", "Sanitation", "Health Department",
@@ -338,38 +324,17 @@ function ManageUserDialog({ user, isOpen, onOpenChange, onUpdate }: { user: User
 
 
 export default function UserManagementPage() {
-  const { toast } = useToast();
-  const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
-  const [loadingData, setLoadingData] = useState(true);
+  const { allUsers, usersStatus } = useSuperAdminPortal();
+  
   const [searchTerm, setSearchTerm] = useState("");
   const [activeTab, setActiveTab] = useState("dept_admin");
   const [isManageModalOpen, setIsManageModalOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<UserProfile | null>(null);
 
   const fetchUsers = () => {
-    setLoadingData(true);
-    const usersUnsubscribe = onSnapshot(collection(db, "users"), (snapshot) => {
-        const usersData = snapshot.docs.map(doc => ({ ...doc.data(), uid: doc.id }) as UserProfile);
-        setAllUsers(usersData.sort((a,b) => {
-            if (a.createdAt && b.createdAt) {
-                return b.createdAt.toMillis() - a.createdAt.toMillis();
-            }
-            return 0;
-        }));
-        setLoadingData(false);
-    }, (err) => {
-        console.error("Error fetching users:", err);
-        toast({ variant: 'destructive', title: "Failed to load users" });
-        setLoadingData(false);
-    });
-
-    return usersUnsubscribe;
+    // This function is now just a placeholder for the onUpdate callback,
+    // as the data is already being updated in real-time by the layout.
   }
-
-  useEffect(() => {
-    const unsubscribe = fetchUsers();
-    return () => unsubscribe();
-  }, [toast]);
 
   const handleManageClick = (user: UserProfile) => {
     setSelectedUser(user);
@@ -410,7 +375,7 @@ export default function UserManagementPage() {
             </TableRow>
         </TableHeader>
         <TableBody>
-            {loadingData ? (
+            {usersStatus === 'loading' ? (
             [...Array(5)].map((_, i) => (
                 <TableRow key={i}>
                 <TableCell colSpan={6} className="py-2"><Skeleton className="h-12 w-full" /></TableCell>

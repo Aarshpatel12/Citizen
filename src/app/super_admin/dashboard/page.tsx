@@ -1,10 +1,8 @@
 
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
+import { useMemo } from "react";
 import Link from "next/link";
-import { onSnapshot, collection, Timestamp } from "firebase/firestore";
-import { db } from "@/lib/firebase/client";
 import { formatDistanceToNow } from "date-fns";
 import { cn } from "@/lib/utils";
 
@@ -12,12 +10,10 @@ import { cn } from "@/lib/utils";
 // UI Components
 import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Loader2, Users, Shield, FileText, CheckCircle, BarChart2, Rss, UserPlus, FilePlus, Trophy, Megaphone, TrendingUp, Download, ArrowUp, ArrowDown, Crown } from "lucide-react";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Loader2, Users, Shield, FileText, CheckCircle, BarChart2, Rss, UserPlus, Trophy, TrendingUp, Download, ArrowUp, ArrowDown, Crown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CreateDeptAdminModal } from "@/components/shared/create-dept-admin-modal";
 import { Progress } from "@/components/ui/progress";
-import { Badge } from "@/components/ui/badge";
 import { CreateBroadcastModal } from "@/components/shared/CreateBroadcastModal";
 
 
@@ -32,41 +28,16 @@ import {
   type ChartConfig,
 } from "@/components/ui/chart";
 
-interface UserProfile {
-  uid: string;
-  role: string;
-  fullName: string;
-  email: string;
-  district?: string;
-  assignedDepartment?: string;
-  createdAt: Timestamp;
-}
-
-interface Complaint {
-  id: string;
-  applicationNumber: string;
-  userName: string;
-  title: string;
-  description: string;
-  category: string;
-  status: "Pending" | "In-Progress" | "Resolved" | "Rejected" | "Re-assignment Requested";
-  createdAt: Timestamp;
-  updatedAt: Timestamp;
-  deadline?: string;
-  priority?: "High" | "Medium" | "Low";
-  severity?: "Critical" | "High" | "Medium" | "Low";
-  location?: string;
-  tags?: string[];
-}
-
+// New context import
+import { useSuperAdminPortal } from "@/contexts/SuperAdminPortalContext";
+import { Complaint, UserProfile } from "@/lib/types"; // Assuming UserProfile is exported from types
 
 interface ActivityEvent {
     id: string;
     type: 'NEW_USER' | 'NEW_COMPLAINT' | 'COMPLAINT_RESOLVED';
-    timestamp: Timestamp;
+    timestamp: any; // Using `any` because it comes from a mix of sources
     data: any;
 }
-
 
 const departmentChartConfig = {
   complaints: {
@@ -78,40 +49,10 @@ const departmentChartConfig = {
 
 export default function SuperAdminDashboard() {
   const { toast } = useToast();
-
-  const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
-  const [allComplaints, setAllComplaints] = useState<Complaint[]>([]);
-  const [loadingData, setLoadingData] = useState(true);
-
-  // Data fetching for dashboard
-  useEffect(() => {
-    setLoadingData(true);
-
-    const usersUnsubscribe = onSnapshot(collection(db, "users"), (snapshot) => {
-        const usersData = snapshot.docs.map(doc => ({...doc.data(), uid: doc.id }) as UserProfile);
-        setAllUsers(usersData);
-    }, (err) => {
-        console.error("Error fetching users:", err);
-        toast({variant: 'destructive', title: "Failed to load users"});
-    });
-
-    const complaintsUnsubscribe = onSnapshot(collection(db, "complaints"), (snapshot) => {
-        const complaintsData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }) as Complaint);
-        setAllComplaints(complaintsData);
-    }, (err) => {
-        console.error("Error fetching complaints:", err);
-        toast({variant: 'destructive', title: "Failed to load complaints"});
-    });
-    
-    // Combine loading state - ensure we show skeletons for a moment
-    const timer = setTimeout(() => setLoadingData(false), 500);
-
-    return () => {
-        clearTimeout(timer);
-        usersUnsubscribe();
-        complaintsUnsubscribe();
-    }
-  }, [toast]);
+  
+  // Use data from context
+  const { allUsers, usersStatus, allComplaints, complaintsStatus } = useSuperAdminPortal();
+  const loadingData = usersStatus === 'loading' || complaintsStatus === 'loading';
 
   const dashboardStats = useMemo(() => {
     const totalUsers = allUsers.length;
@@ -376,7 +317,7 @@ export default function SuperAdminDashboard() {
 
   const activityIcons: Record<ActivityEvent['type'], React.ReactNode> = {
     NEW_USER: <UserPlus className="h-4 w-4 text-blue-500" />,
-    NEW_COMPLAINT: <FilePlus className="h-4 w-4 text-amber-500" />,
+    NEW_COMPLAINT: <FileText className="h-4 w-4 text-amber-500" />,
     COMPLAINT_RESOLVED: <CheckCircle className="h-4 w-4 text-green-500" />,
   }
 
@@ -570,7 +511,7 @@ export default function SuperAdminDashboard() {
                 <CardContent className="h-auto md:h-[450px] overflow-y-auto pr-2">
                     {loadingData ? (
                         <div className="space-y-4">
-                        {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-20 w-full" />)}
+                        {[...Array(4)].map((_, i) => <div key={i} className="h-20 w-full animate-pulse rounded-md bg-muted" />)}
                     </div>
                     ) : efficiencyLeaderboard.length > 0 ? (
                         <div className="space-y-4">
@@ -591,7 +532,7 @@ export default function SuperAdminDashboard() {
                                                 </span>
                                                 <div>
                                                     <p className="font-semibold">{item.department}</p>
-                                                    {isTopPerformer && <Badge className="bg-amber-500 hover:bg-amber-500/90 -mt-1">Best Performer</Badge>}
+                                                    {isTopPerformer && <div className="text-xs font-semibold text-amber-600 -mt-1">Best Performer</div>}
                                                 </div>
                                             </div>
                                             <div className="text-right">
@@ -639,7 +580,7 @@ export default function SuperAdminDashboard() {
                 <CardContent className="h-[450px] overflow-y-auto pr-2">
                         {loadingData ? (
                         <div className="space-y-4">
-                            {[...Array(5)].map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}
+                            {[...Array(5)].map((_, i) => <div key={i} className="h-12 w-full animate-pulse rounded-md bg-muted" />)}
                         </div>
                     ) : activityFeed.length > 0 ? (
                         <div className="space-y-4">
