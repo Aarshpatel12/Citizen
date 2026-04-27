@@ -209,14 +209,15 @@ export default function SuperAdminPortalLayout({ children }: { children: React.R
 
   const contextValue = { firebaseUser, userProfile, profileStatus, allUsers, usersStatus, allComplaints, complaintsStatus };
 
-  if (!authInitialized || profileStatus === "loading") {
-     return (
+  const loaderUi = (
       <div className="flex min-h-screen w-full flex-col items-center justify-center bg-muted/40 gap-4 text-center px-4">
         <Loader2 className="h-10 w-10 animate-spin text-primary" />
         <h1 className="text-xl font-semibold">Loading Super Admin Portal</h1>
         <p className="text-sm text-muted-foreground max-w-sm">Verifying credentials and fetching your profile...</p>
       </div>
-    );
+  );
+  if (!authInitialized || profileStatus === "loading") {
+     return loaderUi;
   }
   
   if (profileStatus === "role-mismatch" || profileStatus === "error") {
@@ -369,5 +370,5 @@ export default function SuperAdminPortalLayout({ children }: { children: React.R
     );
   }
 
-  return null;
+  return loaderUi;
 }

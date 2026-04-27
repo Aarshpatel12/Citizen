@@ -247,14 +247,16 @@ export default function DepartmentPortalLayout({ children }: { children: React.R
 
   const contextValue = { firebaseUser, userProfile, profileStatus };
 
-  if (profileStatus === "loading" || !authInitialized) {
-     return (
+  const loaderUi = (
       <div className="flex min-h-screen w-full flex-col items-center justify-center bg-muted/40 gap-4 text-center px-4">
         <Loader2 className="h-10 w-10 animate-spin text-primary" />
         <h1 className="text-xl font-semibold">Loading Department Portal</h1>
         <p className="text-sm text-muted-foreground max-w-sm">Verifying credentials and fetching your profile...</p>
       </div>
-    );
+  );
+
+  if (profileStatus === "loading" || !authInitialized) {
+     return loaderUi;
   }
   
   if (profileStatus !== "loaded" || !userProfile) {

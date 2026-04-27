@@ -214,14 +214,16 @@ export default function CitizenPortalLayout({ children }: { children: React.Reac
 
   const contextValue = { firebaseUser, userProfile, profileStatus, complaints, complaintsStatus };
 
-  if (!authInitialized || profileStatus === "loading") {
-     return (
-      <div className="flex min-h-screen w-full flex-col items-center justify-center bg-muted/40 gap-4 text-center px-4">
+  const loaderUi = (
+    <div className="flex min-h-screen w-full flex-col items-center justify-center bg-muted/40 gap-4 text-center px-4">
         <Loader2 className="h-10 w-10 animate-spin text-primary" />
         <h1 className="text-xl font-semibold">Loading Your Portal</h1>
         <p className="text-sm text-muted-foreground max-w-sm">Verifying credentials and fetching your profile...</p>
-      </div>
-    );
+    </div>
+  );
+
+  if (!authInitialized || profileStatus === "loading") {
+     return loaderUi;
   }
   
   if (profileStatus === "role-mismatch" || profileStatus === "error") {
@@ -377,5 +379,5 @@ export default function CitizenPortalLayout({ children }: { children: React.Reac
     );
   }
 
-  return null;
+  return loaderUi;
 }

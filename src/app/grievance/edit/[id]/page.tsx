@@ -147,66 +147,65 @@ export default function EditGrievancePage() {
     });
   }
 
-  if (pageState === "loading") {
-    return (
-        <Card>
-          <CardHeader>
-            <Skeleton className="h-8 w-3/4" />
-            <Skeleton className="h-4 w-1/2" />
-          </CardHeader>
-          <CardContent className="space-y-6 pt-6">
-             <div className="space-y-2">
-                <Skeleton className="h-4 w-1/4" />
-                <Skeleton className="h-10 w-full" />
-            </div>
-            <div className="space-y-2">
-                <Skeleton className="h-4 w-1/4" />
-                <Skeleton className="h-24 w-full" />
-            </div>
-             <div className="space-y-2">
-                <Skeleton className="h-4 w-1/3" />
-                <Skeleton className="h-10 w-full" />
-            </div>
-          </CardContent>
-           <CardFooter>
-             <Skeleton className="h-11 w-48" />
-          </CardFooter>
-        </Card>
-    )
-  }
+    if (pageState === "loading") {
+        return (
+                <Card>
+                          <CardHeader>
+                                      <Skeleton className="h-8 w-3/4" />
+                                                  <Skeleton className="h-4 w-1/2" />
+                                                            </CardHeader>
+                                                                      <CardContent className="space-y-6 pt-6">
+                                                                                   <div className="space-y-2">
+                                                                                                   <Skeleton className="h-4 w-1/4" />
+                                                                                                                   <Skeleton className="h-10 w-full" />
+                                                                                                                               </div>
+                                                                                                                                           <div className="space-y-2">
+                                                                                                                                                           <Skeleton className="h-4 w-1/4" />
+                                                                                                                                                                           <Skeleton className="h-24 w-full" />
+                                                                                                                                                                                       </div>
+                                                                                                                                                                                                    <div className="space-y-2">
+                                                                                                                                                                                                                    <Skeleton className="h-4 w-1/3" />
+                                                                                                                                                                                                                                    <Skeleton className="h-10 w-full" />
+                                                                                                                                                                                                                                                </div>
+                                                                                                                                                                                                                                                          </CardContent>
+                                                                                                                                                                                                                                                                     <CardFooter>
+                                                                                                                                                                                                                                                                                  <Skeleton className="h-11 w-48" />
+                                                                                                                                                                                                                                                                                            </CardFooter>
+                                                                                                                                                                                                                                                                                                    </Card>
+                                                                                                                                                                                                                                                                                                        )
+                                                                                                                                                                                                                                                                                                          }
 
-  if (pageState === "not-found" || pageState === "forbidden") {
-    return (
-        <Card>
-            <CardHeader>
-                <CardTitle className="text-2xl">
-                    {pageState === "not-found" ? "Complaint Not Found" : "Permission Denied"}
-                </CardTitle>
-                <CardDescription>
-                    {pageState === "not-found"
-                        ? "The complaint you are trying to edit does not exist."
-                        : "You do not have permission to edit this complaint or it is no longer editable."}
-                </CardDescription>
-            </CardHeader>
-            <CardContent>
-                 <Alert variant="destructive">
-                    <Ban className="h-4 w-4" />
-                    <AlertTitle>Error</AlertTitle>
-                    <AlertDescription>
-                        Please check the complaint ID or return to your dashboard.
-                    </AlertDescription>
-                </Alert>
-            </CardContent>
-            <CardFooter>
-                <Button variant="outline" onClick={() => router.push('/citizen/dashboard')}>
-                    <ArrowLeft className="mr-2 h-4 w-4" />
-                    Back to Dashboard
-                </Button>
-            </CardFooter>
-        </Card>
-    );
-  }
-
+                                                                                                                                                                                                                                                                                                            if (pageState === "not-found" || pageState === "forbidden") {
+                                                                                                                                                                                                                                                                                                                return (
+                                                                                                                                                                                                                                                                                                                        <Card>
+                                                                                                                                                                                                                                                                                                                                    <CardHeader>
+                                                                                                                                                                                                                                                                                                                                                    <CardTitle className="text-2xl">
+                                                                                                                                                                                                                                                                                                                                                                        {pageState === "not-found" ? "Complaint Not Found" : "Permission Denied"}
+                                                                                                                                                                                                                                                                                                                                                                                        </CardTitle>
+                                                                                                                                                                                                                                                                                                                                                                                                        <CardDescription>
+                                                                                                                                                                                                                                                                                                                                                                                                                            {pageState === "not-found"
+                                                                                                                                                                                                                                                                                                                                                                                                                                                    ? "The complaint you are trying to edit does not exist."
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                            : "You do not have permission to edit this complaint or it is no longer editable."}
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            </CardDescription>
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        </CardHeader>
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    <CardContent>
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     <Alert variant="destructive">
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         <Ban className="h-4 w-4" />
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             <AlertTitle>Error</AlertTitle>
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 <AlertDescription>
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         Please check the complaint ID or return to your dashboard.
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             </AlertDescription>
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             </Alert>
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         </CardContent>
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     <CardFooter>
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     <Button variant="outline" onClick={() => router.push('/citizen/dashboard')}>
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         <ArrowLeft className="mr-2 h-4 w-4" />
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             Back to Dashboard
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             </Button>
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         </CardFooter>
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 </Card>
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     );
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       }
 
   return (
       <div className="mx-auto grid w-full max-w-3xl gap-2">
