@@ -14,6 +14,9 @@ This project is a **Full-Stack Application** using a modern serverless architect
 - **Backend (Logic & AI)**: Implemented using **Genkit AI** flows. These are defined as **Server Actions** (`'use server'`), ensuring that API keys and sensitive AI logic stay on the server side.
 - **Security**: Access control is enforced via **Firestore Security Rules** and **Storage Rules**, acting as a robust server-side permission layer.
 
+## Cost Estimation
+For a breakdown of how much it costs to run this portal per user, see [docs/COST_ESTIMATION.md](./docs/COST_ESTIMATION.md).
+
 ## Prerequisites
 
 - **Node.js**: v18.x or higher
