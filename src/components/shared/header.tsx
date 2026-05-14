@@ -1,9 +1,8 @@
-
 "use client";
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Menu, User as UserIcon, LogOut, Globe, ChevronDown, Minus, Plus, CaseSensitive } from "lucide-react";
+import { Menu, User as UserIcon, LogOut, Languages, ChevronDown, Landmark } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -32,9 +31,11 @@ export function Header() {
   const [user, setUser] = useState<User | null>(null);
   const [userRole, setUserRole] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [mounted, setMounted] = useState(false);
   const router = useRouter();
 
   useEffect(() => {
+    setMounted(true);
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       setIsLoading(true);
       if (currentUser) {
@@ -84,19 +85,27 @@ export function Header() {
               <button className="h-6 w-6 rounded-full border border-white/50 text-xs flex items-center justify-center hover:bg-white/10" aria-label="Default text size">A</button>
               <button className="h-6 w-6 rounded-full border border-white/50 text-xs flex items-center justify-center hover:bg-white/10" aria-label="Increase text size">A+</button>
             </div>
-             <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                 <button className="flex items-center gap-1 hover:bg-white/10 px-2 py-1 rounded-md">
-                    <Globe className="h-4 w-4" />
+             {mounted ? (
+               <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                   <button className="flex items-center gap-1 hover:bg-white/10 px-2 py-1 rounded-md">
+                      <Languages className="h-4 w-4" />
+                      <span>English</span>
+                      <ChevronDown className="h-3 w-3"/>
+                   </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem>English</DropdownMenuItem>
+                  <DropdownMenuItem disabled>हिन्दी (Coming Soon)</DropdownMenuItem>
+                </DropdownMenuContent>
+               </DropdownMenu>
+             ) : (
+                <button className="flex items-center gap-1 hover:bg-white/10 px-2 py-1 rounded-md">
+                    <Languages className="h-4 w-4" />
                     <span>English</span>
                     <ChevronDown className="h-3 w-3"/>
-                 </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem>English</DropdownMenuItem>
-                <DropdownMenuItem disabled>हिन्दी (Coming Soon)</DropdownMenuItem>
-              </DropdownMenuContent>
-             </DropdownMenu>
+                </button>
+             )}
           </div>
         </div>
       </div>
@@ -114,7 +123,7 @@ export function Header() {
 
         {/* Desktop Navigation */}
         <nav className="hidden items-center gap-4 md:flex" aria-label="Main navigation">
-          {isLoading ? (
+          {!mounted || isLoading ? (
             <Skeleton className="h-10 w-32" />
           ) : user ? (
              <DropdownMenu>
@@ -158,75 +167,81 @@ export function Header() {
 
         {/* Mobile Navigation Trigger */}
         <div className="md:hidden">
-            <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
-              <SheetTrigger asChild>
-                <Button variant="ghost" size="icon" aria-label="Open mobile menu">
-                  <Menu className="h-6 w-6" />
-                </Button>
-              </SheetTrigger>
-              <SheetContent side="right" className="w-[300px] p-0">
-                 <nav className="flex flex-col h-full" aria-label="Mobile navigation">
-                    <div className="p-6 border-b">
-                      {isLoading ? (
-                         <div className="flex items-center gap-4">
-                            <Skeleton className="h-12 w-12 rounded-full" />
-                            <div className="space-y-2">
-                              <Skeleton className="h-4 w-[150px]" />
-                              <Skeleton className="h-4 w-[100px]" />
+            {mounted ? (
+              <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
+                <SheetTrigger asChild>
+                  <Button variant="ghost" size="icon" aria-label="Open mobile menu">
+                    <Menu className="h-6 w-6" />
+                  </Button>
+                </SheetTrigger>
+                <SheetContent side="right" className="w-[300px] p-0">
+                   <nav className="flex flex-col h-full" aria-label="Mobile navigation">
+                      <div className="p-6 border-b">
+                        {!mounted || isLoading ? (
+                           <div className="flex items-center gap-4">
+                              <Skeleton className="h-12 w-12 rounded-full" />
+                              <div className="space-y-2">
+                                <Skeleton className="h-4 w-[150px]" />
+                                <Skeleton className="h-4 w-[100px]" />
+                              </div>
                             </div>
+                        ) : user ? (
+                          <div className="flex items-center gap-4">
+                               <Avatar className="h-12 w-12">
+                                  <AvatarImage src={user.photoURL ?? ''} alt={user.displayName ?? ''} />
+                                  <AvatarFallback>{getInitials(user.displayName)}</AvatarFallback>
+                                </Avatar>
+                                 <div>
+                                     <p className="text-base font-semibold">{user.displayName}</p>
+                                     <p className="text-sm text-muted-foreground">{user.email}</p>
+                                 </div>
                           </div>
-                      ) : user ? (
-                        <div className="flex items-center gap-4">
-                             <Avatar className="h-12 w-12">
-                                <AvatarImage src={user.photoURL ?? ''} alt={user.displayName ?? ''} />
-                                <AvatarFallback>{getInitials(user.displayName)}</AvatarFallback>
-                              </Avatar>
-                               <div>
-                                   <p className="text-base font-semibold">{user.displayName}</p>
-                                   <p className="text-sm text-muted-foreground">{user.email}</p>
-                               </div>
-                        </div>
-                      ) : (
-                        <Link href="/" className="flex items-center gap-2">
-                          <LogoOfIndia className="h-8 w-8 text-primary" />
-                          <span className="font-bold">CivicConnect</span>
-                        </Link>
-                      )}
-                    </div>
-                    <div className="flex flex-col gap-4 p-6">
-                      {isLoading ? (
-                         <Skeleton className="h-10 w-full" />
-                      ) : user ? (
-                        <>
-                          {userRole && (
-                            <Button asChild variant="outline" onClick={() => setIsMobileMenuOpen(false)} size="lg">
-                              <Link href={`/${userRole}/dashboard`}>Go to Dashboard</Link>
+                        ) : (
+                          <Link href="/" className="flex items-center gap-2">
+                            <LogoOfIndia className="h-8 w-8 text-primary" />
+                            <span className="font-bold">CivicConnect</span>
+                          </Link>
+                        )}
+                      </div>
+                      <div className="flex flex-col gap-4 p-6">
+                        {!mounted || isLoading ? (
+                           <Skeleton className="h-10 w-full" />
+                        ) : user ? (
+                          <>
+                            {userRole && (
+                              <Button asChild variant="outline" onClick={() => setIsMobileMenuOpen(false)} size="lg">
+                                <Link href={`/${userRole}/dashboard`}>Go to Dashboard</Link>
+                              </Button>
+                            )}
+                            <Button variant="destructive" onClick={() => { handleLogout(); setIsMobileMenuOpen(false); }} size="lg">
+                              Logout
                             </Button>
-                          )}
-                          <Button variant="destructive" onClick={() => { handleLogout(); setIsMobileMenuOpen(false); }} size="lg">
-                            Logout
+                          </>
+                        ) : (
+                          <Button asChild onClick={() => setIsMobileMenuOpen(false)} size="lg">
+                            <Link href="/login">Login / Register</Link>
                           </Button>
-                        </>
-                      ) : (
-                        <Button asChild onClick={() => setIsMobileMenuOpen(false)} size="lg">
-                          <Link href="/login">Login / Register</Link>
-                        </Button>
-                      )}
-                    </div>
-                     <div className="mt-auto p-6 border-t">
-                        <div className="flex flex-col gap-4">
-                           <button className="flex items-center gap-2 text-sm text-muted-foreground"><Globe className="h-4 w-4"/> English</button>
-                           <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                             <span>Text Size:</span>
-                              <button className="h-6 w-6 rounded-full border text-xs flex items-center justify-center" aria-label="Decrease text size">A-</button>
-                              <button className="h-6 w-6 rounded-full border text-xs flex items-center justify-center" aria-label="Default text size">A</button>
-                              <button className="h-6 w-6 rounded-full border text-xs flex items-center justify-center" aria-label="Increase text size">A+</button>
-                           </div>
-                        </div>
-                     </div>
-                 </nav>
-              </SheetContent>
-            </Sheet>
+                        )}
+                      </div>
+                       <div className="mt-auto p-6 border-t">
+                          <div className="flex flex-col gap-4">
+                             <button className="flex items-center gap-2 text-sm text-muted-foreground"><Languages className="h-4 w-4"/> English</button>
+                             <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                               <span>Text Size:</span>
+                                <button className="h-6 w-6 rounded-full border text-xs flex items-center justify-center" aria-label="Decrease text size">A-</button>
+                                <button className="h-6 w-6 rounded-full border text-xs flex items-center justify-center" aria-label="Default text size">A</button>
+                                <button className="h-6 w-6 rounded-full border text-xs flex items-center justify-center" aria-label="Increase text size">A+</button>
+                             </div>
+                          </div>
+                       </div>
+                   </nav>
+                </SheetContent>
+              </Sheet>
+            ) : (
+              <Button variant="ghost" size="icon" aria-label="Open mobile menu">
+                <Menu className="h-6 w-6" />
+              </Button>
+            )}
         </div>
       </div>
     </header>

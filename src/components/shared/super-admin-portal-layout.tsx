@@ -1,4 +1,3 @@
-
 "use client";
 
 import Link from "next/link";
@@ -14,7 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Users, LayoutGrid, Loader2, LogOut, PanelLeft, Settings, Shield, Bell, Search, Command, BarChart, X } from "lucide-react";
+import { Users, LayoutGrid, Loader2, LogOut, PanelLeft, Settings, Landmark, Bell, Search, Command, BarChart, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
@@ -242,7 +241,7 @@ export default function SuperAdminPortalLayout({ children }: { children: React.R
                   href="/super_admin/dashboard"
                   className="group mb-2 flex h-9 w-9 shrink-0 items-center justify-center gap-2 rounded-full bg-primary text-lg font-semibold text-primary-foreground md:h-8 md:w-8 md:text-base"
                 >
-                  <Shield className="h-4 w-4 transition-all group-hover:scale-110" />
+                  <Landmark className="h-4 w-4 transition-all group-hover:scale-110" />
                   <span className="sr-only">CivicConnect</span>
                 </Link>
                 <NavLink href="/super_admin/dashboard" icon={LayoutGrid} label="Dashboard" />
@@ -270,7 +269,7 @@ export default function SuperAdminPortalLayout({ children }: { children: React.R
                             href="/super_admin/dashboard"
                             className="group flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-full bg-primary text-lg font-semibold text-primary-foreground mb-4"
                           >
-                            <Shield className="h-5 w-5 transition-all group-hover:scale-110" />
+                            <Landmark className="h-5 w-5 transition-all group-hover:scale-110" />
                             <span className="sr-only">CivicConnect</span>
                           </Link>
                           <MobileNavLink href="/super_admin/dashboard" icon={LayoutGrid} label="Dashboard" />

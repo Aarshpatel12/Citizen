@@ -31,7 +31,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LogoOfIndia } from "@/components/icons/logo-of-india";
-import { Eye, EyeOff, Loader2 } from "lucide-react";
+import { Eye, EyeOff, Loader2, User, Building, ShieldCheck } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 type Role = "citizen" | "dept_admin" | "super_admin";
@@ -182,9 +182,18 @@ export default function LoginPage() {
           <Card className="border-none shadow-xl ring-1 ring-black/5">
             <CardHeader className="space-y-1">
               <TabsList className="grid w-full grid-cols-3 mb-4">
-                <TabsTrigger value="citizen">Citizen</TabsTrigger>
-                <TabsTrigger value="dept_admin">Dept. Admin</TabsTrigger>
-                <TabsTrigger value="super_admin">Super Admin</TabsTrigger>
+                <TabsTrigger value="citizen" className="gap-2">
+                  <User className="h-4 w-4" />
+                  Citizen
+                </TabsTrigger>
+                <TabsTrigger value="dept_admin" className="gap-2">
+                  <Building className="h-4 w-4" />
+                  Dept. Admin
+                </TabsTrigger>
+                <TabsTrigger value="super_admin" className="gap-2">
+                  <ShieldCheck className="h-4 w-4" />
+                  Super Admin
+                </TabsTrigger>
               </TabsList>
               <CardTitle className="text-xl text-center">Portal Login</CardTitle>
               <CardDescription className="text-center italic">
