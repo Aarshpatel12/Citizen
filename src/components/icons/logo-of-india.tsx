@@ -1,14 +1,29 @@
-import type { SVGProps } from "react";
+import { PlaceHolderImages } from "@/lib/placeholder-images";
+import { cn } from "@/lib/utils";
+import Image from "next/image";
 
-export function LogoOfIndia(props: SVGProps<SVGSVGElement>) {
+/**
+ * LogoOfIndia component that renders the official emblem of India.
+ * Pulls the image source from the centralized placeholder-images library.
+ */
+export function LogoOfIndia({ className, ...props }: React.ComponentProps<"div">) {
+  const emblem = PlaceHolderImages.find((img) => img.id === "indian emblem");
+  
+  if (!emblem) {
+    return null;
+  }
+
   return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 256 256"
-      {...props}
-      className={`fill-current ${props.className || ''}`}
-    >
-      <path d="M128,24A104,104,0,1,0,232,128,104.12,104.12,0,0,0,128,24ZM128,216a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm16-88a16,16,0,1,1-16-16A16,16,0,0,1,144,128Zm-16,72a8,8,0,0,1-8-8V168a8,8,0,0,1,16,0v24A8,8,0,0,1,128,200Zm0-160a8,8,0,0,1-8-8V8a8,8,0,0,1,16,0V32A8,8,0,0,1,128,40ZM200,128a8,8,0,0,1-8,8H168a8,8,0,0,1,0-16h24A8,8,0,0,1,200,128ZM88,120a8,8,0,0,1,0,16H64a8,8,0,0,1,0-16ZM184,80a8,8,0,0,1-5.66,7.66L158.59,96a8,8,0,0,1-11.32-11.32l19.75-19.75A8,8,0,0,1,184,80ZM79.41,176.59a8,8,0,0,1-11.32,0l-19.75-19.75a8,8,0,0,1,11.32-11.32L79.41,165.27A8,8,0,0,1,79.41,176.59Zm104.54-85.27a8,8,0,0,1,0,11.32l-19.75,19.75a8,8,0,0,1-11.32-11.32l19.75-19.75A8,8,0,0,1,183.95,91.32ZM79.41,79.41,60,60a8,8,0,0,1,11.31-11.32l19.43,19.43a8,8,0,0,1-11.32,11.32Zm84.86,84.86-19.75,19.75a8,8,0,0,1-11.32-11.32l19.75-19.75a8,8,0,0,1,11.32,11.32ZM152,48.27a8,8,0,0,1,7.66,5.66L168,73.68a8,8,0,1,1-15.32,4.27L144.41,58.2A8,8,0,0,1,152,48.27Zm-7.66,153.8a8,8,0,0,1-13,0l-7.66-19.75a8,8,0,0,1,13-10.54l7.66,19.75A8,8,0,0,1,144.34,202.07ZM80,184a8,8,0,0,1-7.66-5.66L64,158.59a8,8,0,1,1,15.32-4.27l8.27,19.75A8,8,0,0,1,80,184Zm7.66-153.8a8,8,0,0,1,13,0l7.66,19.75a8,8,0,1,1-13,10.54L80,63.95A8,8,0,0,1,87.66,50.27ZM48.27,104a8,8,0,0,1,5.66-7.66L73.68,88a8,8,0,0,1,4.27,15.32L58.2,111.59A8,8,0,0,1,48.27,104Zm153.8,7.66a8,8,0,0,1,0,13l-19.75,7.66a8,8,0,1,1-10.54-13l19.75-7.66A8,8,0,0,1,202.07,111.66ZM104,48.27a8,8,0,0,1,10.54,13L94.73,69a8,8,0,0,1-13-10.54Zm103.66,138.8a8,8,0,0,1-10.54-13l19.75-7.66a8,8,0,0,1,10.54,13Z"/>
-    </svg>
+    <div className={cn("relative flex items-center justify-center", className)} {...props}>
+      <Image
+        src={emblem.imageUrl}
+        alt={emblem.description}
+        data-ai-hint={emblem.imageHint}
+        width={128}
+        height={128}
+        className="h-full w-full object-contain"
+        priority
+      />
+    </div>
   );
 }
